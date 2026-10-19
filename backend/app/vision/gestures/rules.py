@@ -1,0 +1,211 @@
+"""
+Pure Python geometric rules and custom OK gesture classifier.
+Evaluates 21 normalized hand landmarks according to Section 3.4 & Phase 3.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Dict, List, Optional, Tuple
+
+# MediaPipe 21 Hand Landmark Indices
+WRIST = 0
+THUMB_CMC = 1
+THUMB_MCP = 2
+THUMB_IP = 3
+THUMB_TIP = 4
+
+INDEX_MCP = 5
+INDEX_PIP = 6
+INDEX_DIP = 7
+INDEX_TIP = 8
+
+MIDDLE_MCP = 9
+MIDDLE_PIP = 10
+MIDDLE_DIP = 11
+MIDDLE_TIP = 12
+
+RING_MCP = 13
+RING_PIP = 14
+RING_DIP = 15
+RING_TIP = 16
+
+PINKY_MCP = 17
+PINKY_PIP = 18
+PINKY_DIP = 19
+PINKY_TIP = 20
+
+# Canonical 5 Gestures
+GESTURE_THUMBS_UP = "Thumbs Up"
+GESTURE_OPEN_PALM = "Open Palm"
+GESTURE_PEACE = "Peace"
+GESTURE_OK = "OK"
+GESTURE_FIST = "Fist"
+GESTURE_NONE = "None"
+
+ALL_GESTURES = [
+    GESTURE_THUMBS_UP,
+    GESTURE_OPEN_PALM,
+    GESTURE_PEACE,
+    GESTURE_OK,
+    GESTURE_FIST,
+]
+
+# Action mapping from Phase 3 specification table
+GESTURE_ACTIONS: Dict[str, str] = {
+    GESTURE_OPEN_PALM: "Toggle Mode Menu",
+    GESTURE_PEACE: "Switch Next Filter",
+    GESTURE_FIST: "Clear Overlays",
+    GESTURE_THUMBS_UP: "Confirm / Snapshot",
+    GESTURE_OK: "Toggle Push-to-Talk",
+}
+
+
+def dist_2d(p1: Any, p2: Any) -> float:
+    """Euclidean distance between two landmarks in normalized (x, y) plane."""
+    x1, y1 = (p1.x, p1.y) if hasattr(p1, "x") else (p1[0], p1[1])
+    x2, y2 = (p2.x, p2.y) if hasattr(p2, "x") else (p2[0], p2[1])
+    return math.hypot(x2 - x1, y2 - y1)
+
+
+def get_xy(p: Any) -> Tuple[float, float]:
+    """Helper to extract (x, y) coordinates from either landmark object or tuple/list."""
+    if hasattr(p, "x") and hasattr(p, "y"):
+        return p.x, p.y
+    return float(p[0]), float(p[1])
+
+
+def evaluate_custom_ok(
+    landmarks: List[Any],
+    ok_threshold: float = 0.12,
+) -> Tuple[bool, float, Dict[str, Any]]:
+    """
+    Implements the custom OK rule step-by-step (Phase 3 Specification):
+    1. Palm width = distance between index knuckle (5) and pinky knuckle (17).
+    2. Circle test: distance(thumb_tip[4], index_tip[8]) / palm_width < ok_threshold.
+       (Standard starting value 0.12, tuned within 0.08 to 0.18).
+    3. Extension test: middle tip (12), ring tip (16), and pinky tip (20) must sit
+       above their PIP middle joints (10, 14, 18) in the image (lower y value).
+    4. OK is true only when both tests pass.
+    """
+    if len(landmarks) < 21:
+        return False, 0.0, {}
+
+    # 1. Palm width
+    palm_width = dist_2d(landmarks[INDEX_MCP], landmarks[PINKY_MCP])
+    if palm_width < 1e-4:
+        return False, 0.0, {"reason": "palm_width_too_small"}
+
+    # 2. Circle test (Thumb tip 4 to Index tip 8)
+    thumb_index_dist = dist_2d(landmarks[THUMB_TIP], landmarks[INDEX_TIP])
+    normalized_circle_ratio = thumb_index_dist / palm_width
+    circle_pass = normalized_circle_ratio < ok_threshold
+
+    # 3. Extension test: Middle (12), Ring (16), Pinky (20) fingertips sit above their PIP joints (10, 14, 18)
+    # Note: in normalized image coordinates, y grows downward, so "above" means y_tip < y_pip.
+    _, y_mid_tip = get_xy(landmarks[MIDDLE_TIP])
+    _, y_mid_pip = get_xy(landmarks[MIDDLE_PIP])
+
+    _, y_ring_tip = get_xy(landmarks[RING_TIP])
+    _, y_ring_pip = get_xy(landmarks[RING_PIP])
+
+    _, y_pinky_tip = get_xy(landmarks[PINKY_TIP])
+    _, y_pinky_pip = get_xy(landmarks[PINKY_PIP])
+
+    middle_extended = y_mid_tip < y_mid_pip
+    ring_extended = y_ring_tip < y_ring_pip
+    pinky_extended = y_pinky_tip < y_pinky_pip
+
+    extension_pass = middle_extended and ring_extended and pinky_extended
+
+    is_ok = bool(circle_pass and extension_pass)
+    confidence = max(0.0, min(1.0, 1.0 - (normalized_circle_ratio / ok_threshold) * 0.5)) if is_ok else 0.0
+
+    debug_info = {
+        "palm_width": round(palm_width, 4),
+        "circle_ratio": round(normalized_circle_ratio, 4),
+        "threshold": ok_threshold,
+        "circle_pass": circle_pass,
+        "extension_pass": extension_pass,
+        "middle_extended": middle_extended,
+        "ring_extended": ring_extended,
+        "pinky_extended": pinky_extended,
+    }
+
+    return is_ok, confidence, debug_info
+
+
+def classify_geometric_gesture(
+    landmarks: List[Any],
+    ok_threshold: float = 0.12,
+    min_palm_width: float = 0.04,
+) -> Tuple[str, float]:
+    """
+    Classifies landmarks into one of the 5 canonical gestures using pure geometry:
+    Thumbs Up, Open Palm, Peace, OK (custom rule), Fist.
+    Returns (gesture_name, confidence).
+    """
+    if len(landmarks) < 21:
+        return GESTURE_NONE, 0.0
+
+    palm_width = dist_2d(landmarks[INDEX_MCP], landmarks[PINKY_MCP])
+    if palm_width < min_palm_width:
+        # Reject tiny / distant hands to avoid false triggers
+        return GESTURE_NONE, 0.0
+
+    # 1. First test Custom OK rule
+    is_ok, ok_conf, _ = evaluate_custom_ok(landmarks, ok_threshold=ok_threshold)
+    if is_ok:
+        return GESTURE_OK, ok_conf
+
+    # Check finger extensions
+    # Finger is extended if tip is further from wrist than PIP
+    wrist = landmarks[WRIST]
+    dist_thumb_tip = dist_2d(landmarks[THUMB_TIP], wrist)
+    dist_thumb_ip = dist_2d(landmarks[THUMB_IP], wrist)
+
+    _, y_index_tip = get_xy(landmarks[INDEX_TIP])
+    _, y_index_pip = get_xy(landmarks[INDEX_PIP])
+    index_ext = y_index_tip < y_index_pip
+
+    _, y_mid_tip = get_xy(landmarks[MIDDLE_TIP])
+    _, y_mid_pip = get_xy(landmarks[MIDDLE_PIP])
+    mid_ext = y_mid_tip < y_mid_pip
+
+    _, y_ring_tip = get_xy(landmarks[RING_TIP])
+    _, y_ring_pip = get_xy(landmarks[RING_PIP])
+    ring_ext = y_ring_tip < y_ring_pip
+
+    _, y_pinky_tip = get_xy(landmarks[PINKY_TIP])
+    _, y_pinky_pip = get_xy(landmarks[PINKY_PIP])
+    pinky_ext = y_pinky_tip < y_pinky_pip
+
+    extended_count = sum([index_ext, mid_ext, ring_ext, pinky_ext])
+
+    # 2. Thumbs Up:
+    # Thumb tip well above thumb IP and MCP; other 4 fingers folded
+    _, y_thumb_tip = get_xy(landmarks[THUMB_TIP])
+    _, y_thumb_mcp = get_xy(landmarks[THUMB_MCP])
+    thumb_up = (y_thumb_tip < y_thumb_mcp) and (dist_thumb_tip > dist_thumb_ip)
+    if thumb_up and extended_count == 0:
+        return GESTURE_THUMBS_UP, 0.90
+
+    # 3. Fist:
+    # All four fingers folded towards palm
+    if extended_count == 0:
+        return GESTURE_FIST, 0.88
+
+    # 4. Peace / Victory:
+    # Index and middle extended, ring and pinky folded
+    # Extra check: require separation between index and middle tips (Section Phase 3)
+    if index_ext and mid_ext and not ring_ext and not pinky_ext:
+        separation = dist_2d(landmarks[INDEX_TIP], landmarks[MIDDLE_TIP]) / palm_width
+        if separation > 0.25:
+            return GESTURE_PEACE, 0.92
+
+    # 5. Open Palm:
+    # All 4 fingertips extended beyond middle joints; thumb open
+    if extended_count == 4:
+        return GESTURE_OPEN_PALM, 0.95
+
+    return GESTURE_NONE, 0.0
