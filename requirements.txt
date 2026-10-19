@@ -1,0 +1,22 @@
+# Smart Vision Agent — Python 3.11 Backend & Prototype Dependencies
+# Install core packages first, then ultralytics last (pulls PyTorch), then run:
+# pip freeze > requirements.txt
+
+# Web API & Server
+fastapi==0.143.2
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+pydantic-settings==2.16.0
+
+# Computer Vision & Array Maths (Python 3.11 compatible; numpy 2.5+ requires Python 3.12+)
+opencv-python==5.0.0.93
+mediapipe==1.1.1
+numpy>=2.1.0,<2.5.0
+pillow==12.3.0
+
+# Testing
+pytest==9.1.1
+httpx==0.28.1
+
+# Object Detection (AGPL-3.0 licence for academic prototype; install last)
+ultralytics==8.4.177

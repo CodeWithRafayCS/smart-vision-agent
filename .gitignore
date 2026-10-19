@@ -1,0 +1,42 @@
+# Environment variables & secrets (commit .env.example only)
+.env
+.env.*
+!.env.example
+
+# Python virtual environments & caches
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies & build output
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+*.tsbuildinfo
+
+# Downloaded ML model weights (never commit large weights to Git)
+models/*.pt
+models/*.task
+models/*.onnx
+*.pt
+*.task
+
+# Local database files (if added post-MVP)
+*.db
+*.sqlite
+*.sqlite3
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
