@@ -49,3 +49,44 @@ async def camera_status() -> dict:
         "frames_stored": False,
     }
 
+
+from typing import Any, Dict, List, Optional
+import time
+from pydantic import BaseModel, Field
+from backend.app.vision.gestures.rules import (
+    GESTURE_ACTIONS,
+    classify_geometric_gesture,
+    evaluate_custom_ok,
+)
+
+
+
+class LandmarkPoint(BaseModel):
+    x: float
+    y: float
+    z: Optional[float] = 0.0
+
+
+class LandmarkGestureRequest(BaseModel):
+    landmarks: List[LandmarkPoint]
+    ok_threshold: float = Field(default=0.12, ge=0.05, le=0.30)
+
+
+@app.post("/detect/gesture", tags=["vision"])
+async def detect_gesture(req: LandmarkGestureRequest) -> dict:
+    """Classify 21 hand landmarks and return gesture, confidence, and triggered action."""
+    t0 = time.perf_counter()
+    pts = [[pt.x, pt.y] for pt in req.landmarks]
+    gesture, conf = classify_geometric_gesture(pts, ok_threshold=req.ok_threshold)
+    action = GESTURE_ACTIONS.get(gesture, "None")
+    latency = (time.perf_counter() - t0) * 1000.0
+
+    return {
+        "status": "ok",
+        "gesture": gesture,
+        "confidence": round(conf, 2),
+        "action": action,
+        "latency_ms": round(latency, 2),
+    }
+
+

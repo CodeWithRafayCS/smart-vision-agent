@@ -241,3 +241,38 @@ def test_hand_gesture_processor_contract() -> None:
     assert processor.is_running is False
 
 
+def test_detect_gesture_api_endpoint() -> None:
+    """Verify POST /detect/gesture API returns expected contract."""
+    from fastapi.testclient import TestClient
+    from backend.app.main import app
+
+    client = TestClient(app)
+    pts = _create_synthetic_hand()
+    # Configure custom OK
+    pts[INDEX_MCP] = [0.40, 0.60]
+    pts[PINKY_MCP] = [0.60, 0.60]
+    pts[THUMB_TIP] = [0.45, 0.42]
+    pts[INDEX_TIP] = [0.46, 0.42]
+    pts[MIDDLE_PIP] = [0.50, 0.50]
+    pts[MIDDLE_TIP] = [0.50, 0.25]
+    pts[RING_PIP] = [0.55, 0.50]
+    pts[RING_TIP] = [0.55, 0.26]
+    pts[PINKY_PIP] = [0.60, 0.52]
+    pts[PINKY_TIP] = [0.60, 0.28]
+
+    payload = {
+        "landmarks": [{"x": pt[0], "y": pt[1]} for pt in pts],
+        "ok_threshold": 0.12,
+    }
+
+    response = client.post("/detect/gesture", json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["gesture"] == "OK"
+    assert data["action"] == "Toggle Push-to-Talk"
+    assert data["confidence"] > 0.0
+    assert "latency_ms" in data
+
+
+

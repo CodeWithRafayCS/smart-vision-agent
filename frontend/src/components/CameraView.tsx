@@ -1,22 +1,29 @@
 import React from "react";
 import { CameraResolution } from "../hooks/useCamera";
+import { DashboardMode } from "./ModeTabs";
 
 interface CameraViewProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
   isStreaming: boolean;
   fps: number;
   resolution: CameraResolution | null;
   error: string | null;
+  currentMode: DashboardMode;
+  actionToast: string | null;
   onStart: () => void;
   onStop: () => void;
 }
 
 export function CameraView({
   videoRef,
+  canvasRef,
   isStreaming,
   fps,
   resolution,
   error,
+  currentMode,
+  actionToast,
   onStart,
   onStop,
 }: CameraViewProps) {
@@ -32,20 +39,33 @@ export function CameraView({
           muted
         />
 
-        {/* When active: Privacy HUD Banner matching Phase 2 specifications */}
+        {/* Live Canvas Overlay (mirrored identical to video) */}
+        <canvas
+          ref={canvasRef}
+          className={`camera-canvas-overlay ${isStreaming ? "visible" : "hidden"}`}
+        />
+
+        {/* Active HUD Banner */}
         {isStreaming && (
           <>
             <div className="hud-banner">
               <div className="hud-left">
                 <span className="live-dot" aria-hidden="true" />
                 <span className="hud-text">
-                  CAMERA: ACTIVE (No frames stored)
+                  CAMERA: ACTIVE (No frames stored) | Mode: {currentMode.toUpperCase()}
                 </span>
               </div>
               <div className="hud-right">
                 <span className="hud-fps">FPS: {fps > 0 ? fps.toFixed(1) : "--"}</span>
               </div>
             </div>
+
+            {/* Dynamic Action Trigger Banner */}
+            {actionToast && (
+              <div className="action-toast-banner" role="status">
+                ⚡ {actionToast}
+              </div>
+            )}
 
             {resolution && (
               <div className="resolution-badge">
@@ -59,12 +79,12 @@ export function CameraView({
         {!isStreaming && (
           <div className="camera-idle-placeholder">
             <div className="idle-icon" aria-hidden="true">📷</div>
-            <h3>Live Camera Stream</h3>
+            <h3>Smart Vision Agent</h3>
             <p>
-              Camera is currently off. Click <strong>Start Camera</strong> below to begin live preview.
+              Camera stream is offline. Click <strong>Start Camera</strong> to begin real-time computer vision.
             </p>
             <p className="idle-privacy-note">
-              🔒 <strong>Privacy Guarantee:</strong> Frames are processed in memory and never stored to disk.
+              🔒 <strong>Hard Rule Privacy:</strong> Video frames are processed in-memory and never stored to disk.
             </p>
             {error && (
               <div className="camera-error-toast" role="alert">
@@ -77,13 +97,13 @@ export function CameraView({
               style={{ marginTop: "1rem" }}
               onClick={onStart}
             >
-              Start Camera
+              ▶ Start Camera
             </button>
           </div>
         )}
       </div>
 
-      {/* Camera Action Toolbar */}
+      {/* Action Controls Toolbar */}
       <div className="camera-controls-bar">
         {isStreaming ? (
           <button
@@ -102,6 +122,7 @@ export function CameraView({
             ▶ Start Camera
           </button>
         )}
+
         <span className="stream-info">
           {isStreaming
             ? `Status: Live Mirrored Feed | ${fps > 0 ? fps.toFixed(1) : "0.0"} FPS ${
