@@ -34,3 +34,18 @@ async def health_check() -> dict:
         "object_model_ready": False,  # Becomes True in Phase 6 when YOLO11n loads
         "allow_cloud_vision": settings.allow_cloud_vision,
     }
+
+
+@app.get("/camera/status", tags=["camera"])
+async def camera_status() -> dict:
+    """Return backend camera guidelines and recommended capture configuration."""
+    return {
+        "status": "ok",
+        "recommended_width": 640,
+        "recommended_height": 480,
+        "ideal_width": 1280,
+        "ideal_height": 720,
+        "mirror": True,
+        "frames_stored": False,
+    }
+

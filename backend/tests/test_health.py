@@ -22,3 +22,15 @@ def test_cors_allows_exact_vite_origin() -> None:
     response = client.get("/health", headers={"Origin": "http://localhost:5173"})
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+
+def test_camera_status_endpoint() -> None:
+    """Verify GET /camera/status returns recommended resolution and privacy flags."""
+    response = client.get("/camera/status")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["recommended_width"] == 640
+    assert data["mirror"] is True
+    assert data["frames_stored"] is False
+
