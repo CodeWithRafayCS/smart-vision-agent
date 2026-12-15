@@ -1,0 +1,1488 @@
+{
+  "total_assets": 56,
+  "total_3d_models": 46,
+  "total_2d_images": 10,
+  "total_size_mb": 821.4,
+  "assets": [
+    {
+      "filename": "animatronic__eyes.glb",
+      "relative_path": "models/animatronic__eyes.glb",
+      "extension": ".glb",
+      "size_bytes": 2771492,
+      "size_mb": 2.64,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 6.531,
+        "y": 2.062,
+        "z": 2.061
+      },
+      "center": [
+        2.234,
+        0.0,
+        0.021
+      ],
+      "has_animations": true,
+      "animation_count": 2,
+      "animation_names": [
+        "parp_up",
+        "parp_down"
+      ],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 4,
+      "mesh_count": 5
+    },
+    {
+      "filename": "animatronic__eyes.glb",
+      "relative_path": "frontend/public/models/animatronic__eyes.glb",
+      "extension": ".glb",
+      "size_bytes": 2771492,
+      "size_mb": 2.64,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 6.531,
+        "y": 2.062,
+        "z": 2.061
+      },
+      "center": [
+        2.234,
+        0.0,
+        0.021
+      ],
+      "has_animations": true,
+      "animation_count": 2,
+      "animation_names": [
+        "parp_up",
+        "parp_down"
+      ],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 4,
+      "mesh_count": 5
+    },
+    {
+      "filename": "aphmau_werewolf_ears_2.0.glb",
+      "relative_path": "models/aphmau_werewolf_ears_2.0.glb",
+      "extension": ".glb",
+      "size_bytes": 160168,
+      "size_mb": 0.15,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.999,
+        "y": 1.999,
+        "z": 3.155
+      },
+      "center": [
+        0.001,
+        -0.0,
+        0.586
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "aphmau_werewolf_ears_2.0.glb",
+      "relative_path": "frontend/public/models/aphmau_werewolf_ears_2.0.glb",
+      "extension": ".glb",
+      "size_bytes": 160168,
+      "size_mb": 0.15,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.999,
+        "y": 1.999,
+        "z": 3.155
+      },
+      "center": [
+        0.001,
+        -0.0,
+        0.586
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "beard_3d_model_free.glb",
+      "relative_path": "models/beard_3d_model_free.glb",
+      "extension": ".glb",
+      "size_bytes": 24755056,
+      "size_mb": 23.61,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 7
+    },
+    {
+      "filename": "beard_3d_model_free.glb",
+      "relative_path": "frontend/public/models/beard_3d_model_free.glb",
+      "extension": ".glb",
+      "size_bytes": 24755056,
+      "size_mb": 23.61,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 7
+    },
+    {
+      "filename": "bfbbr-dream_bubble_moustache.glb",
+      "relative_path": "models/bfbbr-dream_bubble_moustache.glb",
+      "extension": ".glb",
+      "size_bytes": 263916,
+      "size_mb": 0.25,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.993,
+        "y": 1.999,
+        "z": 2.0
+      },
+      "center": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": true,
+      "skin_count": 1,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "bfbbr-dream_bubble_moustache.glb",
+      "relative_path": "frontend/public/models/bfbbr-dream_bubble_moustache.glb",
+      "extension": ".glb",
+      "size_bytes": 263916,
+      "size_mb": 0.25,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.993,
+        "y": 1.999,
+        "z": 2.0
+      },
+      "center": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": true,
+      "skin_count": 1,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "brown_wood_panel_20131024_1589026876.jpg",
+      "relative_path": "glasses/textures/brown_wood_panel_20131024_1589026876.jpg",
+      "extension": ".jpg",
+      "size_bytes": 2489123,
+      "size_mb": 2.37,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 3800,
+      "height": 2412,
+      "mode": "RGB",
+      "has_transparency": false,
+      "format": "JPEG"
+    },
+    {
+      "filename": "brown_wood_panel_20131024_1589026876.jpg",
+      "relative_path": "frontend/public/models/glasses/textures/brown_wood_panel_20131024_1589026876.jpg",
+      "extension": ".jpg",
+      "size_bytes": 2489123,
+      "size_mb": 2.37,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 3800,
+      "height": 2412,
+      "mode": "RGB",
+      "has_transparency": false,
+      "format": "JPEG"
+    },
+    {
+      "filename": "bunny_ears_headband_no_textures.glb",
+      "relative_path": "models/bunny_ears_headband_no_textures.glb",
+      "extension": ".glb",
+      "size_bytes": 880760,
+      "size_mb": 0.84,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 9.58,
+        "y": 2.0,
+        "z": 50.578
+      },
+      "center": [
+        0.0,
+        0.0,
+        24.289
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 3
+    },
+    {
+      "filename": "bunny_ears_headband_no_textures.glb",
+      "relative_path": "frontend/public/models/bunny_ears_headband_no_textures.glb",
+      "extension": ".glb",
+      "size_bytes": 880760,
+      "size_mb": 0.84,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 9.58,
+        "y": 2.0,
+        "z": 50.578
+      },
+      "center": [
+        0.0,
+        0.0,
+        24.289
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 3
+    },
+    {
+      "filename": "cap.glb",
+      "relative_path": "models/cap.glb",
+      "extension": ".glb",
+      "size_bytes": 106995752,
+      "size_mb": 102.04,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 142.272,
+        "y": 265.851,
+        "z": 682.628
+      },
+      "center": [
+        -7.744,
+        29.906,
+        -340.314
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 29
+    },
+    {
+      "filename": "cap.glb",
+      "relative_path": "frontend/public/models/cap.glb",
+      "extension": ".glb",
+      "size_bytes": 106995752,
+      "size_mb": 102.04,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 142.272,
+        "y": 265.851,
+        "z": 682.628
+      },
+      "center": [
+        -7.744,
+        29.906,
+        -340.314
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 29
+    },
+    {
+      "filename": "churs_mask.glb",
+      "relative_path": "models/churs_mask.glb",
+      "extension": ".glb",
+      "size_bytes": 13964732,
+      "size_mb": 13.32,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.999,
+        "y": 2.0,
+        "z": 1.999
+      },
+      "center": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "churs_mask.glb",
+      "relative_path": "frontend/public/models/churs_mask.glb",
+      "extension": ".glb",
+      "size_bytes": 13964732,
+      "size_mb": 13.32,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.999,
+        "y": 2.0,
+        "z": 1.999
+      },
+      "center": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "cowboy_hat_free.glb",
+      "relative_path": "models/cowboy_hat_free.glb",
+      "extension": ".glb",
+      "size_bytes": 2486772,
+      "size_mb": 2.37,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 37.857,
+        "y": 15.176,
+        "z": 46.886
+      },
+      "center": [
+        -0.0,
+        5.282,
+        0.328
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "cowboy_hat_free.glb",
+      "relative_path": "frontend/public/models/cowboy_hat_free.glb",
+      "extension": ".glb",
+      "size_bytes": 2486772,
+      "size_mb": 2.37,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 37.857,
+        "y": 15.176,
+        "z": 46.886
+      },
+      "center": [
+        -0.0,
+        5.282,
+        0.328
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "face_mask.glb",
+      "relative_path": "models/face_mask.glb",
+      "extension": ".glb",
+      "size_bytes": 209016,
+      "size_mb": 0.2,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.99,
+        "y": 1.231,
+        "z": 2.0
+      },
+      "center": [
+        -0.0,
+        -0.384,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "face_mask.glb",
+      "relative_path": "frontend/public/models/face_mask.glb",
+      "extension": ".glb",
+      "size_bytes": 209016,
+      "size_mb": 0.2,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 1.99,
+        "y": 1.231,
+        "z": 2.0
+      },
+      "center": [
+        -0.0,
+        -0.384,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "free_sunglasses_set_lowpoly.glb",
+      "relative_path": "models/free_sunglasses_set_lowpoly.glb",
+      "extension": ".glb",
+      "size_bytes": 28311684,
+      "size_mb": 27.0,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 3.068,
+        "y": 2.0,
+        "z": 4.438
+      },
+      "center": [
+        -0.0,
+        0.0,
+        -1.219
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 24,
+      "has_materials": true,
+      "material_count": 8,
+      "mesh_count": 8
+    },
+    {
+      "filename": "free_sunglasses_set_lowpoly.glb",
+      "relative_path": "frontend/public/models/free_sunglasses_set_lowpoly.glb",
+      "extension": ".glb",
+      "size_bytes": 28311684,
+      "size_mb": 27.0,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 3.068,
+        "y": 2.0,
+        "z": 4.438
+      },
+      "center": [
+        -0.0,
+        0.0,
+        -1.219
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 24,
+      "has_materials": true,
+      "material_count": 8,
+      "mesh_count": 8
+    },
+    {
+      "filename": "Glasses.gltf",
+      "relative_path": "glasses/source/Glasses.gltf",
+      "extension": ".gltf",
+      "size_bytes": 3867169,
+      "size_mb": 3.69,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.02,
+        "y": 2.0,
+        "z": 2.752
+      },
+      "center": [
+        -0.0,
+        0.0,
+        -0.376
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 3,
+      "mesh_count": 3
+    },
+    {
+      "filename": "Glasses.gltf",
+      "relative_path": "frontend/public/models/glasses/source/Glasses.gltf",
+      "extension": ".gltf",
+      "size_bytes": 3867169,
+      "size_mb": 3.69,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.02,
+        "y": 2.0,
+        "z": 2.752
+      },
+      "center": [
+        -0.0,
+        0.0,
+        -0.376
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 3,
+      "mesh_count": 3
+    },
+    {
+      "filename": "glasses.png",
+      "relative_path": "assets/filters/glasses.png",
+      "extension": ".png",
+      "size_bytes": 1923,
+      "size_mb": 0.0,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 500,
+      "height": 180,
+      "mode": "RGBA",
+      "has_transparency": true,
+      "format": "PNG"
+    },
+    {
+      "filename": "glasses.png",
+      "relative_path": "frontend/public/filters/glasses.png",
+      "extension": ".png",
+      "size_bytes": 1923,
+      "size_mb": 0.0,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 500,
+      "height": 180,
+      "mode": "RGBA",
+      "has_transparency": true,
+      "format": "PNG"
+    },
+    {
+      "filename": "hat.glb",
+      "relative_path": "models/hat.glb",
+      "extension": ".glb",
+      "size_bytes": 4093744,
+      "size_mb": 3.9,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 8.079,
+        "y": 8.079,
+        "z": 7.23
+      },
+      "center": [
+        0.0,
+        -0.0,
+        2.615
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 6,
+      "has_materials": true,
+      "material_count": 3,
+      "mesh_count": 3
+    },
+    {
+      "filename": "hat.glb",
+      "relative_path": "frontend/public/models/hat.glb",
+      "extension": ".glb",
+      "size_bytes": 4093744,
+      "size_mb": 3.9,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 8.079,
+        "y": 8.079,
+        "z": 7.23
+      },
+      "center": [
+        0.0,
+        -0.0,
+        2.615
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 6,
+      "has_materials": true,
+      "material_count": 3,
+      "mesh_count": 3
+    },
+    {
+      "filename": "hat.png",
+      "relative_path": "assets/filters/hat.png",
+      "extension": ".png",
+      "size_bytes": 2085,
+      "size_mb": 0.0,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 500,
+      "height": 260,
+      "mode": "RGBA",
+      "has_transparency": true,
+      "format": "PNG"
+    },
+    {
+      "filename": "hat.png",
+      "relative_path": "frontend/public/filters/hat.png",
+      "extension": ".png",
+      "size_bytes": 2085,
+      "size_mb": 0.0,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 500,
+      "height": 260,
+      "mode": "RGBA",
+      "has_transparency": true,
+      "format": "PNG"
+    },
+    {
+      "filename": "headphone_with_deer_ear_lowpole.glb",
+      "relative_path": "models/headphone_with_deer_ear_lowpole.glb",
+      "extension": ".glb",
+      "size_bytes": 2819596,
+      "size_mb": 2.69,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 9
+    },
+    {
+      "filename": "headphone_with_deer_ear_lowpole.glb",
+      "relative_path": "frontend/public/models/headphone_with_deer_ear_lowpole.glb",
+      "extension": ".glb",
+      "size_bytes": 2819596,
+      "size_mb": 2.69,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 9
+    },
+    {
+      "filename": "helmet_mask_shemagh_pack.glb",
+      "relative_path": "models/helmet_mask_shemagh_pack.glb",
+      "extension": ".glb",
+      "size_bytes": 5168552,
+      "size_mb": 4.93,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 29.711,
+        "y": 34.401,
+        "z": 27.869
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 11,
+      "has_materials": true,
+      "material_count": 13,
+      "mesh_count": 13
+    },
+    {
+      "filename": "helmet_mask_shemagh_pack.glb",
+      "relative_path": "frontend/public/models/helmet_mask_shemagh_pack.glb",
+      "extension": ".glb",
+      "size_bytes": 5168552,
+      "size_mb": 4.93,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 29.711,
+        "y": 34.401,
+        "z": 27.869
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 11,
+      "has_materials": true,
+      "material_count": 13,
+      "mesh_count": 13
+    },
+    {
+      "filename": "helmet_with_grotesque_visor.glb",
+      "relative_path": "models/helmet_with_grotesque_visor.glb",
+      "extension": ".glb",
+      "size_bytes": 42269852,
+      "size_mb": 40.31,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 3.634,
+        "y": 3.3,
+        "z": 2.913
+      },
+      "center": [
+        0.817,
+        0.65,
+        0.456
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 10
+    },
+    {
+      "filename": "helmet_with_grotesque_visor.glb",
+      "relative_path": "frontend/public/models/helmet_with_grotesque_visor.glb",
+      "extension": ".glb",
+      "size_bytes": 42269852,
+      "size_mb": 40.31,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 3.634,
+        "y": 3.3,
+        "z": 2.913
+      },
+      "center": [
+        0.817,
+        0.65,
+        0.456
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 10
+    },
+    {
+      "filename": "internal_ground_ao_texture.jpeg",
+      "relative_path": "glasses/textures/internal_ground_ao_texture.jpeg",
+      "extension": ".jpeg",
+      "size_bytes": 16620,
+      "size_mb": 0.02,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 512,
+      "height": 512,
+      "mode": "RGB",
+      "has_transparency": false,
+      "format": "JPEG"
+    },
+    {
+      "filename": "internal_ground_ao_texture.jpeg",
+      "relative_path": "frontend/public/models/glasses/textures/internal_ground_ao_texture.jpeg",
+      "extension": ".jpeg",
+      "size_bytes": 16620,
+      "size_mb": 0.02,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 512,
+      "height": 512,
+      "mode": "RGB",
+      "has_transparency": false,
+      "format": "JPEG"
+    },
+    {
+      "filename": "kings_crown.glb",
+      "relative_path": "models/kings_crown.glb",
+      "extension": ".glb",
+      "size_bytes": 99964060,
+      "size_mb": 95.33,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 6863.643,
+        "y": 6752.724,
+        "z": 413.501
+      },
+      "center": [
+        -7.172,
+        0.516,
+        198.966
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 39,
+      "has_materials": true,
+      "material_count": 14,
+      "mesh_count": 18
+    },
+    {
+      "filename": "kings_crown.glb",
+      "relative_path": "frontend/public/models/kings_crown.glb",
+      "extension": ".glb",
+      "size_bytes": 99964060,
+      "size_mb": 95.33,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 6863.643,
+        "y": 6752.724,
+        "z": 413.501
+      },
+      "center": [
+        -7.172,
+        0.516,
+        198.966
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 39,
+      "has_materials": true,
+      "material_count": 14,
+      "mesh_count": 18
+    },
+    {
+      "filename": "military_armor_3d_model.glb",
+      "relative_path": "models/military_armor_3d_model.glb",
+      "extension": ".glb",
+      "size_bytes": 9014024,
+      "size_mb": 8.6,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "military_armor_3d_model.glb",
+      "relative_path": "frontend/public/models/military_armor_3d_model.glb",
+      "extension": ".glb",
+      "size_bytes": 9014024,
+      "size_mb": 8.6,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 1,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "military_hat.glb",
+      "relative_path": "models/military_hat.glb",
+      "extension": ".glb",
+      "size_bytes": 57810948,
+      "size_mb": 55.13,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 138.655,
+        "y": 175.053,
+        "z": 139.344
+      },
+      "center": [
+        -0.042,
+        2.803,
+        68.672
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 6
+    },
+    {
+      "filename": "military_hat.glb",
+      "relative_path": "frontend/public/models/military_hat.glb",
+      "extension": ".glb",
+      "size_bytes": 57810948,
+      "size_mb": 55.13,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 138.655,
+        "y": 175.053,
+        "z": 139.344
+      },
+      "center": [
+        -0.042,
+        2.803,
+        68.672
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 6
+    },
+    {
+      "filename": "mustache.glb",
+      "relative_path": "models/mustache.glb",
+      "extension": ".glb",
+      "size_bytes": 83760,
+      "size_mb": 0.08,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.253,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        -0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "mustache.glb",
+      "relative_path": "frontend/public/models/mustache.glb",
+      "extension": ".glb",
+      "size_bytes": 83760,
+      "size_mb": 0.08,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.253,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        -0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "mustache.png",
+      "relative_path": "assets/filters/mustache.png",
+      "extension": ".png",
+      "size_bytes": 913,
+      "size_mb": 0.0,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 300,
+      "height": 100,
+      "mode": "RGBA",
+      "has_transparency": true,
+      "format": "PNG"
+    },
+    {
+      "filename": "mustache.png",
+      "relative_path": "frontend/public/filters/mustache.png",
+      "extension": ".png",
+      "size_bytes": 913,
+      "size_mb": 0.0,
+      "type": "2D_IMAGE",
+      "can_load": true,
+      "width": 300,
+      "height": 100,
+      "mode": "RGBA",
+      "has_transparency": true,
+      "format": "PNG"
+    },
+    {
+      "filename": "pubg_mobile_s7_beard.glb",
+      "relative_path": "models/pubg_mobile_s7_beard.glb",
+      "extension": ".glb",
+      "size_bytes": 64288,
+      "size_mb": 0.06,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 15.175,
+        "y": 13.15,
+        "z": 13.071
+      },
+      "center": [
+        -0.03,
+        6.575,
+        1.635
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "pubg_mobile_s7_beard.glb",
+      "relative_path": "frontend/public/models/pubg_mobile_s7_beard.glb",
+      "extension": ".glb",
+      "size_bytes": 64288,
+      "size_mb": 0.06,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 15.175,
+        "y": 13.15,
+        "z": 13.071
+      },
+      "center": [
+        -0.03,
+        6.575,
+        1.635
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "the_official_father_mask_from_the_band_skynd.glb",
+      "relative_path": "models/the_official_father_mask_from_the_band_skynd.glb",
+      "extension": ".glb",
+      "size_bytes": 20553788,
+      "size_mb": 19.6,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        -0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 3
+    },
+    {
+      "filename": "the_official_father_mask_from_the_band_skynd.glb",
+      "relative_path": "frontend/public/models/the_official_father_mask_from_the_band_skynd.glb",
+      "extension": ".glb",
+      "size_bytes": 20553788,
+      "size_mb": 19.6,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 2.0,
+        "y": 2.0,
+        "z": 2.0
+      },
+      "center": [
+        0.0,
+        -0.0,
+        -0.0
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": true,
+      "texture_count": 3,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 3
+    },
+    {
+      "filename": "unicorn_horn.glb",
+      "relative_path": "models/unicorn_horn.glb",
+      "extension": ".glb",
+      "size_bytes": 138852,
+      "size_mb": 0.13,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 19.384,
+        "y": 19.81,
+        "z": 75.698
+      },
+      "center": [
+        0.067,
+        0.0,
+        2.589
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "unicorn_horn.glb",
+      "relative_path": "frontend/public/models/unicorn_horn.glb",
+      "extension": ".glb",
+      "size_bytes": 138852,
+      "size_mb": 0.13,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 19.384,
+        "y": 19.81,
+        "z": 75.698
+      },
+      "center": [
+        0.067,
+        0.0,
+        2.589
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 1
+    },
+    {
+      "filename": "wings.glb",
+      "relative_path": "models/wings.glb",
+      "extension": ".glb",
+      "size_bytes": 1492392,
+      "size_mb": 1.42,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 25.215,
+        "y": 2.0,
+        "z": 47.411
+      },
+      "center": [
+        7.925,
+        0.0,
+        -19.299
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 5
+    },
+    {
+      "filename": "wings.glb",
+      "relative_path": "frontend/public/models/wings.glb",
+      "extension": ".glb",
+      "size_bytes": 1492392,
+      "size_mb": 1.42,
+      "type": "3D_MODEL",
+      "can_load": true,
+      "dimensions": {
+        "x": 25.215,
+        "y": 2.0,
+        "z": 47.411
+      },
+      "center": [
+        7.925,
+        0.0,
+        -19.299
+      ],
+      "has_animations": false,
+      "animation_count": 0,
+      "animation_names": [],
+      "has_skeleton": false,
+      "skin_count": 0,
+      "has_textures": false,
+      "texture_count": 0,
+      "has_materials": true,
+      "material_count": 1,
+      "mesh_count": 5
+    }
+  ]
+}

@@ -3,6 +3,8 @@
  */
 
 import { Point2D, HAND_CONNECTIONS, THUMB_TIP, INDEX_TIP } from "./gestureRules";
+import { POSE_CONNECTIONS, PoseLandmark } from "./body3DManager";
+import { DetectedObjectItem } from "../api/client";
 
 export class CanvasDrawer {
   /**
@@ -85,6 +87,139 @@ export class CanvasDrawer {
       ctx.fillStyle = "#22c55e";
       ctx.font = "bold 12px sans-serif";
       ctx.fillText("OK PINCH", midX + 16, midY + 4);
+    }
+  }
+
+  /**
+   * Draws 33-landmark full body pose skeleton with joints and limb segments.
+   */
+  public static drawPoseSkeleton(
+    ctx: CanvasRenderingContext2D,
+    landmarks: PoseLandmark[],
+    width: number,
+    height: number
+  ): void {
+    if (!landmarks || landmarks.length < 25) return;
+
+    const pts = landmarks.map((lm) => ({
+      x: lm.x * width,
+      y: lm.y * height,
+      v: lm.visibility ?? 1.0,
+    }));
+
+    // Draw connecting bones
+    ctx.strokeStyle = "rgba(14, 165, 233, 0.75)";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+
+    for (const [startIdx, endIdx] of POSE_CONNECTIONS) {
+      const p1 = pts[startIdx];
+      const p2 = pts[endIdx];
+      if (p1 && p2 && p1.v > 0.4 && p2.v > 0.4) {
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
+    }
+
+    // Draw joints
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (p.v > 0.4) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fill();
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  /**
+   * Draws real-time object detection boxes with labels and confidence meters.
+   */
+  public static drawObjectDetections(
+    ctx: CanvasRenderingContext2D,
+    detections: DetectedObjectItem[],
+    width: number,
+    height: number,
+    mirrored: boolean = false
+  ): void {
+    if (!detections || detections.length === 0) return;
+
+    for (const det of detections) {
+      const x1 = det.box.x1 * width;
+      const y1 = det.box.y1 * height;
+      const x2 = det.box.x2 * width;
+      const y2 = det.box.y2 * height;
+      const bw = Math.max(10, x2 - x1);
+      const bh = Math.max(10, y2 - y1);
+
+      // Neon bounding box
+      ctx.strokeStyle = "#06b6d4";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x1, y1, bw, bh);
+
+      // Corner accent brackets
+      const bracketLen = Math.min(16, bw / 4, bh / 4);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3.5;
+
+      // Top-left
+      ctx.beginPath();
+      ctx.moveTo(x1, y1 + bracketLen);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x1 + bracketLen, y1);
+      ctx.stroke();
+
+      // Top-right
+      ctx.beginPath();
+      ctx.moveTo(x2 - bracketLen, y1);
+      ctx.lineTo(x2, y1);
+      ctx.lineTo(x2, y1 + bracketLen);
+      ctx.stroke();
+
+      // Bottom-left
+      ctx.beginPath();
+      ctx.moveTo(x1, y2 - bracketLen);
+      ctx.lineTo(x1, y2);
+      ctx.lineTo(x1 + bracketLen, y2);
+      ctx.stroke();
+
+      // Bottom-right
+      ctx.beginPath();
+      ctx.moveTo(x2 - bracketLen, y2);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x2, y2 - bracketLen);
+      ctx.stroke();
+
+      // Label badge (un-flip text locally when CSS mirrors the canvas)
+      const label = `${(det.label || "OBJECT").toUpperCase()} ${Math.round(det.confidence * 100)}%`;
+      ctx.font = "bold 12px Inter, system-ui, sans-serif";
+      const textWidth = ctx.measureText(label).width;
+      const badgeW = textWidth + 14;
+      const badgeH = 22;
+      const badgeY = Math.max(0, y1 - badgeH);
+
+      ctx.save();
+      if (mirrored) {
+        const badgeCenterX = x1 + badgeW / 2;
+        ctx.translate(badgeCenterX, badgeY + badgeH / 2);
+        ctx.scale(-1, 1);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fillRect(-badgeW / 2, -badgeH / 2, badgeW, badgeH);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillText(label, -badgeW / 2 + 7, 4);
+      } else {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fillRect(x1, badgeY, badgeW, badgeH);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillText(label, x1 + 7, badgeY + badgeH - 7);
+      }
+      ctx.restore();
     }
   }
 

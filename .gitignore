@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 
-# Python virtual environments & caches
+# Python virtual environments, caches & packaging
 .venv/
 venv/
 ENV/
@@ -11,32 +11,58 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
+*.egg-info/
+build/
 
-# Frontend dependencies & build output
+# Frontend dependencies, build output & logs
 node_modules/
 frontend/node_modules/
 dist/
 frontend/dist/
 *.tsbuildinfo
+.eslintcache
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Downloaded ML model weights (never commit large weights to Git)
-models/*.pt
-models/*.task
-models/*.onnx
+# Downloaded ML model weights & large 3D model binaries (never commit to GitHub)
+models/*
+!models/.gitkeep
+frontend/public/models/
+glasses/
 *.pt
+*.pth
+*.onnx
 *.task
+*.safetensors
+*.ckpt
+*.glb
+*.gltf
+
+# Local AI agent & assistant metadata
+.agents/
+.claude/
+.cursor/
+.gemini/
 
 # Local database files (if added post-MVP)
 *.db
 *.sqlite
 *.sqlite3
 
-# OS & editor files
+# OS, editor & temporary files
 .DS_Store
 Thumbs.db
+Desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
+*.swp
+*.swo
+*.tmp
+*.bak

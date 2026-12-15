@@ -24,6 +24,7 @@ export function useCamera(fpsWindowSize: number = 30): UseCameraReturn {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animFrameIdRef = useRef<number | null>(null);
+  const resolutionRef = useRef<CameraResolution | null>(null);
 
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +54,12 @@ export function useCamera(fpsWindowSize: number = 30): UseCameraReturn {
 
     resetFPS();
     setIsStreaming(false);
+    resolutionRef.current = null;
     setResolution(null);
   }, [resetFPS]);
 
   const startCamera = useCallback(
-    async (idealWidth: number = 1280, idealHeight: number = 720): Promise<boolean> => {
+    async (idealWidth: number = 1920, idealHeight: number = 1080): Promise<boolean> => {
       setError(null);
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -71,8 +73,9 @@ export function useCamera(fpsWindowSize: number = 30): UseCameraReturn {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            width: { ideal: idealWidth },
-            height: { ideal: idealHeight },
+            width: { ideal: idealWidth, min: 640 },
+            height: { ideal: idealHeight, min: 480 },
+            frameRate: { ideal: 30, min: 15 },
             facingMode: "user",
           },
           audio: false,
@@ -88,27 +91,30 @@ export function useCamera(fpsWindowSize: number = 30): UseCameraReturn {
         video.srcObject = stream;
         await video.play();
 
-        setIsStreaming(true);
-        setResolution({
+        const initialRes = {
           width: video.videoWidth || idealWidth,
           height: video.videoHeight || idealHeight,
-        });
+        };
+        resolutionRef.current = initialRes;
+        setIsStreaming(true);
+        setResolution(initialRes);
 
         // Frame update loop for measuring FPS and resolution updates
         const updateLoop = () => {
           if (!streamRef.current || !videoRef.current) return;
           tick();
+          const vw = videoRef.current.videoWidth;
+          const vh = videoRef.current.videoHeight;
           if (
-            videoRef.current.videoWidth &&
-            videoRef.current.videoHeight &&
-            (!resolution ||
-              resolution.width !== videoRef.current.videoWidth ||
-              resolution.height !== videoRef.current.videoHeight)
+            vw &&
+            vh &&
+            (!resolutionRef.current ||
+              resolutionRef.current.width !== vw ||
+              resolutionRef.current.height !== vh)
           ) {
-            setResolution({
-              width: videoRef.current.videoWidth,
-              height: videoRef.current.videoHeight,
-            });
+            const nextRes = { width: vw, height: vh };
+            resolutionRef.current = nextRes;
+            setResolution(nextRes);
           }
           animFrameIdRef.current = requestAnimationFrame(updateLoop);
         };
@@ -127,7 +133,7 @@ export function useCamera(fpsWindowSize: number = 30): UseCameraReturn {
         return false;
       }
     },
-    [stopCamera, tick, resolution]
+    [stopCamera, tick]
   );
 
   // Clean up on component unmount
