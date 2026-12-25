@@ -212,6 +212,7 @@ def test_gesture_action_trigger_and_cooldown() -> None:
     assert progress_ready >= 1.0
 
 
+@pytest.mark.integration
 def test_hand_gesture_processor_contract() -> None:
     """Verify HandGestureProcessor satisfies Section 5.4 start / process / stop contract."""
     import importlib.util
@@ -272,7 +273,61 @@ def test_detect_gesture_api_endpoint() -> None:
     assert data["gesture"] == "OK"
     assert data["action"] == "Toggle Push-to-Talk"
     assert data["confidence"] > 0.0
+    assert data["allowlisted"] is True
+    assert "ui_action" in data
     assert "latency_ms" in data
+
+
+def test_gesture_allowlist_handedness_and_confidence_gating() -> None:
+    """Verify safe UI action allowlisting, handedness normalization, and min_confidence rejection."""
+    from fastapi.testclient import TestClient
+    from backend.app.main import app
+    from backend.app.vision.gestures.rules import (
+        DEFAULT_UI_ACTION_MAPPINGS,
+        SAFE_UI_ACTIONS,
+        is_safe_ui_action,
+        normalize_handedness,
+    )
+
+    assert "none" in SAFE_UI_ACTIONS
+    assert all(is_safe_ui_action(v) for v in DEFAULT_UI_ACTION_MAPPINGS.values())
+    assert is_safe_ui_action("run_shell_command") is False
+    assert is_safe_ui_action("keyboard_shortcut") is False
+    assert is_safe_ui_action(None) is False
+
+    assert normalize_handedness("left") == "Left"
+    assert normalize_handedness("RIGHT") == "Right"
+    assert normalize_handedness("other") is None
+    assert normalize_handedness(None) is None
+
+    client = TestClient(app)
+    pts = _create_synthetic_hand()
+    pts[INDEX_MCP] = [0.40, 0.60]
+    pts[PINKY_MCP] = [0.60, 0.60]
+    pts[THUMB_TIP] = [0.45, 0.42]
+    pts[INDEX_TIP] = [0.46, 0.42]
+    pts[MIDDLE_PIP] = [0.50, 0.50]
+    pts[MIDDLE_TIP] = [0.50, 0.25]
+    pts[RING_PIP] = [0.55, 0.50]
+    pts[RING_TIP] = [0.55, 0.26]
+    pts[PINKY_PIP] = [0.60, 0.52]
+    pts[PINKY_TIP] = [0.60, 0.28]
+
+    # When min_confidence is higher than OK score, ui_action is gated to "none"
+    res = client.post(
+        "/detect/gesture",
+        json={
+            "landmarks": [{"x": pt[0], "y": pt[1]} for pt in pts],
+            "handedness": "left",
+            "min_confidence": 0.99,
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["handedness"] == "Left"
+    assert body["ui_action"] == "none"
+    assert body["allowlisted"] is True
+    assert body["ignored_reason"] == "low_confidence"
 
 
 

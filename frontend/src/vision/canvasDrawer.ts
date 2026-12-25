@@ -146,7 +146,8 @@ export class CanvasDrawer {
     detections: DetectedObjectItem[],
     width: number,
     height: number,
-    mirrored: boolean = false
+    mirrored: boolean = false,
+    showTracking: boolean = true
   ): void {
     if (!detections || detections.length === 0) return;
 
@@ -197,16 +198,28 @@ export class CanvasDrawer {
       ctx.stroke();
 
       // Label badge (un-flip text locally when CSS mirrors the canvas)
-      const label = `${(det.label || "OBJECT").toUpperCase()} ${Math.round(det.confidence * 100)}%`;
+      const trackPrefix =
+        showTracking && typeof det.track_id === "number" ? `#${det.track_id} ` : "";
+      const moveSuffix =
+        showTracking &&
+        det.movement_direction &&
+        det.movement_direction !== "stationary" &&
+        det.movement_direction !== "uncertain"
+          ? ` [${det.movement_direction}]`
+          : "";
+      const label = `${trackPrefix}${(det.label || "OBJECT").toUpperCase()} ${Math.round(
+        det.confidence * 100
+      )}%${moveSuffix}`;
       ctx.font = "bold 12px Inter, system-ui, sans-serif";
       const textWidth = ctx.measureText(label).width;
       const badgeW = textWidth + 14;
       const badgeH = 22;
       const badgeY = Math.max(0, y1 - badgeH);
+      const badgeX = Math.max(0, Math.min(x1, Math.max(0, width - badgeW)));
 
       ctx.save();
       if (mirrored) {
-        const badgeCenterX = x1 + badgeW / 2;
+        const badgeCenterX = badgeX + badgeW / 2;
         ctx.translate(badgeCenterX, badgeY + badgeH / 2);
         ctx.scale(-1, 1);
         ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
@@ -215,9 +228,9 @@ export class CanvasDrawer {
         ctx.fillText(label, -badgeW / 2 + 7, 4);
       } else {
         ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-        ctx.fillRect(x1, badgeY, badgeW, badgeH);
+        ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
         ctx.fillStyle = "#38bdf8";
-        ctx.fillText(label, x1 + 7, badgeY + badgeH - 7);
+        ctx.fillText(label, badgeX + 7, badgeY + badgeH - 7);
       }
       ctx.restore();
     }
@@ -232,14 +245,18 @@ export class CanvasDrawer {
     cx: number,
     cy: number,
     targetWidth: number,
-    angleDeg: number
+    angleDeg: number,
+    alpha: number = 1.0
   ): void {
-    if (!image.complete || targetWidth <= 5) return;
+    if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0 || targetWidth <= 5 || alpha <= 0.01) {
+      return;
+    }
 
     const aspect = image.naturalHeight / image.naturalWidth;
     const targetHeight = targetWidth * aspect;
 
     ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     ctx.translate(cx, cy);
     ctx.rotate((angleDeg * Math.PI) / 180);
 

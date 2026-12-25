@@ -7,10 +7,13 @@ Web Speech API synthesis is muted or unavailable.
 from __future__ import annotations
 
 import base64
+import queue
 import subprocess
 import sys
 import threading
 from typing import Optional
+
+from backend.app.core.config import settings
 
 
 class LocalTTSService:
@@ -29,6 +32,13 @@ class LocalTTSService:
                     cls._instance = LocalTTSService()
         return cls._instance
 
+    @classmethod
+    def reset_instance(cls) -> None:
+        with cls._init_lock:
+            if cls._instance is not None:
+                cls._instance.shutdown()
+            cls._instance = None
+
     def _ensure_worker(self) -> Optional[subprocess.Popen[str]]:
         if sys.platform != "win32":
             return None
@@ -39,6 +49,7 @@ class LocalTTSService:
             "Add-Type -AssemblyName System.Speech; "
             "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
             "while (($line = [Console]::In.ReadLine()) -ne $null) { "
+            "  if ($line -eq '__EXIT__|||') { break; } "
             "  try { "
             "    $parts = $line -split '\\|\\|\\|', 2; "
             "    $rate = [int]$parts[0]; "
@@ -71,8 +82,67 @@ class LocalTTSService:
             self._proc = None
             return None
 
-    def synthesize_wav_base64(self, text: str, rate: float = 1.0) -> str:
-        """Synthesize English speech into base64-encoded WAV audio."""
+    @staticmethod
+    def _terminate_proc(proc: subprocess.Popen[str], timeout: float = 1.5) -> None:
+        try:
+            if proc.poll() is None and proc.stdin is not None:
+                try:
+                    proc.stdin.write("__EXIT__|||\n")
+                    proc.stdin.flush()
+                    proc.stdin.close()
+                except Exception:
+                    pass
+            proc.wait(timeout=max(0.05, float(timeout)))
+        except Exception:
+            try:
+                proc.terminate()
+                proc.wait(timeout=0.5)
+            except Exception:
+                try:
+                    proc.kill()
+                    proc.wait(timeout=0.5)
+                except Exception:
+                    pass
+
+    def close(self, timeout: float = 1.5) -> None:
+        """Idempotently shut down persistent TTS PowerShell worker, forcing kill if hung."""
+        with self._lock:
+            proc = self._proc
+            self._proc = None
+            if proc is None:
+                return
+            self._terminate_proc(proc, timeout=timeout)
+
+    def shutdown(self, timeout: float = 1.5) -> None:
+        """Alias for close() matching LocalOCRService lifecycle API."""
+        self.close(timeout=timeout)
+
+    @staticmethod
+    def _readline_with_timeout(proc: subprocess.Popen[str], timeout_sec: float) -> Optional[str]:
+        """Read one stdout line with a strict timeout so a hung worker cannot stall future requests."""
+        assert proc.stdout is not None
+        out_q: queue.Queue[Optional[str]] = queue.Queue(maxsize=1)
+
+        def _reader() -> None:
+            try:
+                out_q.put(proc.stdout.readline())  # type: ignore[union-attr]
+            except Exception:
+                out_q.put(None)
+
+        t = threading.Thread(target=_reader, daemon=True)
+        t.start()
+        try:
+            return out_q.get(timeout=max(0.05, float(timeout_sec)))
+        except queue.Empty:
+            return None
+
+    def synthesize_wav_base64(
+        self,
+        text: str,
+        rate: float = 1.0,
+        timeout_seconds: Optional[float] = None,
+    ) -> str:
+        """Synthesize English speech into base64-encoded WAV audio with bounded worker timeout."""
         clean = " ".join(text.replace("\r", " ").replace("\n", " ").split()).strip()
         if not clean:
             return ""
@@ -80,6 +150,11 @@ class LocalTTSService:
         # Map frontend rate (0.7..1.5) to System.Speech Rate (-3..+4)
         sapi_rate = int(round((rate - 1.0) * 8.0))
         sapi_rate = max(-4, min(4, sapi_rate))
+        effective_timeout = (
+            float(timeout_seconds)
+            if timeout_seconds is not None
+            else float(settings.tts_worker_timeout_seconds)
+        )
 
         with self._lock:
             proc = self._ensure_worker()
@@ -88,8 +163,14 @@ class LocalTTSService:
             try:
                 proc.stdin.write(f"{sapi_rate}|||{clean}\n")
                 proc.stdin.flush()
-                b64 = proc.stdout.readline().strip()
-                return b64
+                line = self._readline_with_timeout(proc, effective_timeout)
+                if line is None:
+                    # Hung or crashed stdout read: kill & reset worker so next request recovers cleanly
+                    self._proc = None
+                    self._terminate_proc(proc, timeout=0.3)
+                    return ""
+                return line.strip()
             except Exception:
                 self._proc = None
+                self._terminate_proc(proc, timeout=0.3)
                 return ""

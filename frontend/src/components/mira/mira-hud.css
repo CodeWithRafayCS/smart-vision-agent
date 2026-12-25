@@ -1,0 +1,922 @@
+/* ==========================================================================
+   JARVIS MIRA-HUD Visual Interface (MIT layout inspired by RubenM1990/MIRA-HUD)
+   Pure violet/gold animated HUD with live camera & AR Vision drawer integration.
+   ========================================================================== */
+
+:root {
+  --font-ui: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "Share Tech Mono", ui-monospace, Consolas, monospace;
+  --accent: #a78bfa;
+  --gold: #f5a623;
+  --glass-border: rgba(167, 139, 250, 0.25);
+  --gold-glow: rgba(167, 139, 250, 0.12);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #030108;
+  color: #f0ede8;
+  font-family: var(--font-ui);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mira-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  min-height: 540px;
+  overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% 46%, #0d0718 0%, #06030d 55%, #030108 100%);
+}
+
+/* Full-screen camera AR layer (only visible when camera is LIVE) */
+.mira-camera-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: #030108;
+}
+
+.mira-camera-layer .camera-stage-container,
+.mira-camera-layer .camera-stage {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  aspect-ratio: auto;
+  box-shadow: none;
+  border: none;
+}
+
+/* Top-left overview filament panel */
+.mira-overview {
+  position: fixed;
+  top: 10px;
+  left: 0;
+  width: 480px;
+  max-width: 92vw;
+  z-index: 32;
+}
+
+.mira-clock-time {
+  font-family: var(--font-ui);
+  font-size: 32px;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  color: #f0ede8;
+  line-height: 1;
+  text-shadow: 0 0 22px rgba(167, 139, 250, 0.35);
+}
+
+.mira-clock-date {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: rgba(240, 237, 232, 0.52);
+  margin-top: 4px;
+  text-transform: uppercase;
+}
+
+.mira-clock-greet {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: rgba(240, 237, 232, 0.48);
+}
+
+.mira-overview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: rgba(221, 214, 254, 0.62);
+}
+
+.mira-mini-dot.ok {
+  color: #6ee7b7;
+}
+.mira-mini-dot.err {
+  color: #fda4af;
+}
+.mira-mini-dot.gem {
+  color: #e9d5ff;
+  text-shadow: 0 0 10px rgba(167, 139, 250, 0.6);
+}
+
+.mira-overview-drawer {
+  margin-top: 14px;
+  width: 270px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mira-tile-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  background: rgba(14, 8, 26, 0.78);
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  border-radius: 10px;
+  color: rgba(240, 237, 232, 0.92);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.mira-tile-btn:hover {
+  border-color: rgba(167, 139, 250, 0.6);
+  background: rgba(46, 16, 101, 0.55);
+}
+
+.mira-tile-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: #c4b5fd;
+}
+
+.mira-mode-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(14, 8, 26, 0.78);
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  border-radius: 10px;
+  backdrop-filter: blur(10px);
+}
+
+.mira-tile-sub {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: rgba(221, 214, 254, 0.6);
+}
+
+.mira-brain-pills {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.mira-brain-btn {
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  background: transparent;
+  color: rgba(233, 213, 255, 0.72);
+  cursor: pointer;
+}
+
+.mira-brain-btn.active {
+  background: #a78bfa;
+  color: #0b0614;
+  border-color: #c4b5fd;
+}
+
+.mira-consent-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: rgba(221, 214, 254, 0.72);
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+/* Top-right floating control pills (exact MIRA-HUD aesthetic) */
+.mira-top-right-pills {
+  position: fixed;
+  top: 16px;
+  right: clamp(16px, 3vw, 36px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mira-hud-pill {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e9d5ff;
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  border-radius: 20px;
+  padding: 7px 14px;
+  min-width: 176px;
+  text-align: center;
+  background: rgba(16, 8, 32, 0.56);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.mira-hud-pill:hover {
+  background: rgba(124, 58, 237, 0.32);
+  border-color: rgba(196, 181, 253, 0.8);
+}
+
+.mira-hud-pill.active {
+  background: rgba(124, 58, 237, 0.38);
+  border-color: rgba(216, 180, 254, 0.9);
+  box-shadow: 0 0 18px rgba(167, 139, 250, 0.38);
+}
+
+.mira-hud-pill.cam-live {
+  color: #bbf7d0;
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(20, 83, 45, 0.42);
+}
+
+/* Central invisible/accessible voice tap target directly over the orb */
+.mira-tap {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 320px;
+  height: 320px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 20;
+}
+
+.mira-tap:focus-visible {
+  outline: 2px solid #c4b5fd;
+  outline-offset: 6px;
+}
+
+.mira-tap.camera-active {
+  left: 72px;
+  top: auto;
+  bottom: 62px;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, 50%);
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.28), rgba(14, 8, 28, 0.72));
+  border: 1.5px solid rgba(245, 166, 35, 0.8);
+  box-shadow: 0 0 24px rgba(167, 139, 250, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f0ede8;
+  font-size: 24px;
+}
+
+/* Bottom status bar & live voice transcript pill */
+.mira-status {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 19;
+  pointer-events: none;
+}
+
+.mira-status.compact {
+  bottom: 14px;
+}
+
+.mira-subtitle-pill {
+  max-width: min(640px, 84vw);
+  margin-bottom: 4px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(8, 4, 18, 0.72);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  backdrop-filter: blur(10px);
+  color: #f0ede8;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.42);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.mira-subtitle-pill.is-thinking {
+  border-color: rgba(245, 166, 35, 0.65);
+  box-shadow: 0 0 22px rgba(245, 166, 35, 0.24);
+  color: #fde68a;
+}
+
+.mira-subtitle-pill.is-speaking {
+  border-color: rgba(192, 132, 252, 0.75);
+  box-shadow: 0 0 26px rgba(167, 139, 250, 0.32);
+}
+
+.mira-thinking-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@keyframes thinkPulse {
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1.2); }
+}
+
+.mira-think-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f5a623;
+  animation: thinkPulse 1.2s ease-in-out infinite;
+}
+.mira-think-dot:nth-child(2) { animation-delay: 0.18s; }
+.mira-think-dot:nth-child(3) { animation-delay: 0.36s; }
+
+/* Compact slim bottom AR / Vision dock (never blocks your face on webcam!) */
+.mira-vision-drawer {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  width: min(860px, calc(100vw - 24px));
+  max-height: 29vh;
+  overflow-y: auto;
+  z-index: 45;
+  background: linear-gradient(180deg, rgba(14, 8, 28, 0.86), rgba(7, 4, 16, 0.92));
+  border: 1px solid rgba(167, 139, 250, 0.38);
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 30px rgba(124, 58, 237, 0.26);
+  padding: 7px 10px 9px;
+}
+
+.mira-vision-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: #c4b5fd;
+}
+
+.mira-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(14, 8, 28, 0.88);
+  border: 1px solid rgba(245, 166, 35, 0.55);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  backdrop-filter: blur(8px);
+}
+
+/* Ring + status-bar SVG keyframe animations (direct port of MIRA-HUD) */
+@keyframes dotBlink {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 1; }
+}
+.orb-dot-blink { animation: dotBlink 1.2s ease-in-out infinite; }
+.blink-0 { animation-delay: 0s; }
+.blink-1 { animation-delay: 0.4s; }
+.blink-2 { animation-delay: 0.8s; }
+
+@keyframes soundWave {
+  0% { r: var(--front-orb-radius, 155px); opacity: 0.18; stroke-width: 0.8; }
+  60% { opacity: 0.06; }
+  100% { r: 230; opacity: 0; stroke-width: 0.3; }
+}
+@keyframes soundWaveActive {
+  0% { r: var(--front-orb-radius, 155px); opacity: 0.55; stroke-width: 1.5; }
+  60% { opacity: 0.2; }
+  100% { r: 245; opacity: 0; stroke-width: 0.5; }
+}
+.sound-wave { animation: soundWave 3.5s ease-out infinite; }
+.wave-0 { animation-delay: 0s; }
+.wave-1 { animation-delay: 0.9s; }
+.wave-2 { animation-delay: 1.8s; }
+.wave-3 { animation-delay: 2.7s; }
+
+.mira-ring-wrap[data-state="speaking"] .sound-wave,
+.mira-ring-wrap[data-state="thinking"] .sound-wave {
+  animation-name: soundWaveActive;
+  animation-duration: 2s;
+}
+
+@keyframes ringBreathe {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 1; }
+}
+.orb-ring-glow { animation: ringBreathe 3s ease-in-out infinite; }
+.orb-ring-bright { animation: ringBreathe 2s ease-in-out infinite; }
+
+@keyframes centerRingPulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+.orb-center-ring { animation: centerRingPulse 2.5s ease-in-out infinite; }
+
+@keyframes orbRotateCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes orbRotateCCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+.orb-orbit-cw { transform-origin: 450px 260px; animation: orbRotateCW 5s linear infinite; }
+.orb-orbit-ccw { transform-origin: 450px 260px; animation: orbRotateCCW 3s linear infinite; }
+
+@keyframes listeningGrow {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.16); }
+  62% { transform: scale(1.12); }
+  100% { transform: scale(1.16); }
+}
+@keyframes listeningPulse {
+  0%, 100% { transform: scale(1.16); }
+  50% { transform: scale(1.1); }
+}
+.mira-ring-wrap[data-state="listening"] {
+  animation: listeningGrow 1s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+             listeningPulse 2.4s ease-in-out 1s infinite;
+  transform-origin: center;
+}
+.mira-ring-wrap[data-state="listening"] .sound-wave {
+  animation-name: soundWaveActive;
+  animation-duration: 1.6s;
+}
+.mira-ring-wrap {
+  filter: drop-shadow(0 0 26px rgba(167, 139, 250, 0.38));
+}
+
+/* Central orb stage wrapper so MiraRing stays dead-center above WebGL core */
+.mira-orb-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mira-orb-scale {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mira-vision-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mira-drawer-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  background: rgba(30, 16, 56, 0.72);
+  color: #e9d5ff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.mira-drawer-btn:hover {
+  border-color: rgba(216, 180, 254, 0.9);
+  background: rgba(124, 58, 237, 0.35);
+}
+
+.mira-drawer-insight {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  background: rgba(12, 8, 24, 0.85);
+  color: #f0ede8;
+  font-size: 12px;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mira-drawer-insight strong {
+  color: #ddd6fe;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  display: block;
+  margin-bottom: 3px;
+}
+
+.mira-drawer-telemetry {
+  margin-top: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+  border-top: 1px solid rgba(167, 139, 250, 0.25);
+  padding-top: 8px;
+}
+
+.mira-drawer-btn.active {
+  background: #a78bfa;
+  color: #0b0614;
+  border-color: #ddd6fe;
+}
+
+/* Compact labs inside slim bottom dock */
+.yolo-lab {
+  margin-bottom: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(167, 139, 250, 0.34);
+  background: rgba(12, 7, 26, 0.82);
+  color: #f0ede8;
+}
+
+.yolo-lab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  gap: 8px;
+}
+
+.yolo-lab-head strong {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: #ddd6fe;
+  margin-right: 10px;
+}
+
+.yolo-lab-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(221, 214, 254, 0.65);
+}
+
+.yolo-task-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.yolo-task-chip {
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(167, 139, 250, 0.28);
+  background: rgba(24, 14, 46, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.yolo-task-chip.ready {
+  border-color: rgba(110, 231, 183, 0.45);
+}
+
+.yolo-task-chip span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: #6ee7b7;
+}
+
+.yolo-task-chip.miss span {
+  color: #fda4af;
+}
+
+.yolo-task-chip small {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: rgba(240, 237, 232, 0.68);
+}
+
+.yolo-lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.yolo-run-btn {
+  border-color: rgba(245, 166, 35, 0.55);
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.28);
+}
+
+.yolo-run-btn:hover:not(:disabled) {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.28);
+}
+
+.yolo-run-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.yolo-lab-error {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 113, 133, 0.5);
+  background: rgba(136, 19, 55, 0.35);
+  color: #fecdd3;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.yolo-lab-output {
+  grid-template-columns: minmax(220px, 1.2fr) minmax(180px, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.yolo-preview-canvas {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  background: #030108;
+}
+
+.yolo-result-panel {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e9d5ff;
+}
+
+.yolo-result-panel strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.yolo-result-panel ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.yolo-cls-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(167, 139, 250, 0.12);
+}
+
+@media (max-width: 680px) {
+  .yolo-lab-output {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Override camera view overlays slightly so they sit cleanly in full-screen mode */
+.mira-camera-layer .hud-fps-floating {
+  top: auto;
+  bottom: 18px;
+  right: 18px;
+  left: auto;
+}
+
+.mira-camera-layer .camera-floating-actions {
+  top: auto;
+  bottom: 18px;
+  right: 112px;
+}
+
+@keyframes recPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.mira-rec-badge {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 113, 113, 0.75);
+  background: rgba(127, 29, 29, 0.65);
+  color: #fecaca;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  animation: recPulse 1.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes shutterFlash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+.mira-shutter-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #ffffff;
+  pointer-events: none;
+  animation: shutterFlash 0.32s ease-out forwards;
+}
+
+@media (max-width: 700px) {
+  .mira-overview { width: 100%; }
+  .mira-orb-scale { transform: scale(0.7); transform-origin: center; }
+  .mira-hud-pill { min-width: 132px; padding: 6px 10px; letter-spacing: 0.14em; font-size: 0.6rem; }
+  .mira-status { bottom: 16px; }
+}
+
+@media (max-width: 380px) {
+  .mira-orb-scale { transform: scale(0.62); }
+}
+
+/* Unified Mystic VFX Control Panel */
+.mystic-panel {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  background: rgba(14, 10, 26, 0.82);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mystic-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mystic-head {
+  justify-content: space-between;
+}
+
+.mystic-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mystic-badge {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.mystic-meta {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: #e2e8f0;
+}
+
+.mystic-head-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.mystic-pill,
+.mystic-el-chip,
+.mystic-q-btn {
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 24, 48, 0.72);
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.mystic-pill.active,
+.mystic-q-btn.active {
+  border-color: #f59e0b;
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.22);
+}
+
+.mystic-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.mystic-bottom-row {
+  justify-content: space-between;
+}
+
+.mystic-elements,
+.mystic-tuning,
+.mystic-quality-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.mystic-slider-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #cbd5e1;
+}
+
+.mystic-slider-label input[type="range"] {
+  width: 78px;
+  accent-color: #f59e0b;
+}
+
+.mystic-status-row {
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #94a3b8;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  padding-top: 6px;
+}
+
+.mystic-charge-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mystic-charge-bar {
+  width: 84px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.mystic-charge-fill {
+  height: 100%;
+  transition: width 0.08s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mira-rec-badge,
+  .mira-shutter-flash {
+    animation: none !important;
+  }
+  .mystic-charge-fill,
+  .mystic-pill,
+  .mystic-el-chip,
+  .mystic-q-btn,
+  .mira-hud-pill,
+  .mira-tile-btn {
+    transition: none !important;
+  }
+}

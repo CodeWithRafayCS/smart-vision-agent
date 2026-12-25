@@ -1,0 +1,183 @@
+import { ElementId, ElementPalette, MysticGesture, SpellDefinition, SpellId } from "../types";
+
+export const ELEMENT_PALETTES: Record<ElementId, ElementPalette> = {
+  arcane: {
+    id: "arcane",
+    label: "Arcane",
+    primary: "#f59e0b",
+    secondary: "#fb923c",
+    core: "#fef3c7",
+    glow: "#d97706",
+    particleColor: "#fbbf24",
+    gravityY: -18,
+    sparkJitter: 1.0,
+  },
+  fire: {
+    id: "fire",
+    label: "Fire",
+    primary: "#ef4444",
+    secondary: "#f97316",
+    core: "#fef08a",
+    glow: "#ea580c",
+    particleColor: "#fb923c",
+    gravityY: -65,
+    sparkJitter: 1.25,
+  },
+  ice: {
+    id: "ice",
+    label: "Ice",
+    primary: "#38bdf8",
+    secondary: "#a5f3fc",
+    core: "#f0f9ff",
+    glow: "#0284c7",
+    particleColor: "#7dd3fc",
+    gravityY: 28,
+    sparkJitter: 0.55,
+  },
+  lightning: {
+    id: "lightning",
+    label: "Lightning",
+    primary: "#a78bfa",
+    secondary: "#38bdf8",
+    core: "#f5f3ff",
+    glow: "#7c3aed",
+    particleColor: "#c4b5fd",
+    gravityY: 0,
+    sparkJitter: 1.7,
+  },
+  water: {
+    id: "water",
+    label: "Water",
+    primary: "#06b6d4",
+    secondary: "#3b82f6",
+    core: "#ecfeff",
+    glow: "#0891b2",
+    particleColor: "#22d3ee",
+    gravityY: 36,
+    sparkJitter: 0.65,
+  },
+  wind: {
+    id: "wind",
+    label: "Wind",
+    primary: "#34d399",
+    secondary: "#a7f3d0",
+    core: "#ecfdf5",
+    glow: "#059669",
+    particleColor: "#6ee7b7",
+    gravityY: -35,
+    sparkJitter: 0.9,
+  },
+};
+
+export const ELEMENT_ORDER: ElementId[] = [
+  "arcane",
+  "fire",
+  "ice",
+  "lightning",
+  "water",
+  "wind",
+];
+
+/**
+ * Deduplicated, 100% original spell definitions (no copyrighted character names or branding).
+ */
+export const SPELL_REGISTRY: Record<Exclude<SpellId, "none">, SpellDefinition> = {
+  mandala: {
+    id: "mandala",
+    label: "Arcane Mandala",
+    shortLabel: "Mandala",
+    description: "Counter-rotating sacred geometric rune rings controlled by wrist rotation.",
+    defaultGesture: "open_palm",
+  },
+  energy_core: {
+    id: "energy_core",
+    label: "Energy Core",
+    shortLabel: "Core",
+    description: "Chargeable plasma sphere that builds power with a closed fist.",
+    defaultGesture: "closed_fist",
+  },
+  energy_beam: {
+    id: "energy_beam",
+    label: "Energy Beam",
+    shortLabel: "Beam",
+    description: "Directional energy lance aimed by your index finger.",
+    defaultGesture: "index_point",
+  },
+  shield: {
+    id: "shield",
+    label: "Hex Shield",
+    shortLabel: "Shield",
+    description: "Hexagonal barrier spanned between both hands with impact ripples.",
+    defaultGesture: "two_hands_facing",
+    requiresTwoHands: true,
+  },
+  portal: {
+    id: "portal",
+    label: "Dimensional Portal",
+    shortLabel: "Portal",
+    description: "Spinning vortex ellipse expandable by moving both hands apart.",
+    defaultGesture: "two_hands_apart",
+    requiresTwoHands: true,
+  },
+  repulsor: {
+    id: "repulsor",
+    label: "Palm Repulsor",
+    shortLabel: "Repulsor",
+    description: "Geometric palm emitter ring with kinetic push blast wave.",
+    defaultGesture: "forward_push",
+  },
+  web: {
+    id: "web",
+    label: "Energy Web",
+    shortLabel: "Web",
+    description: "Radial geometric tether strands projected outward from the hand.",
+    defaultGesture: null,
+  },
+  lightning: {
+    id: "lightning",
+    label: "Storm Discharge",
+    shortLabel: "Storm",
+    description: "Branching electric arcs across hands or outward from the palm.",
+    defaultGesture: "circular_motion",
+  },
+  carousel: {
+    id: "carousel",
+    label: "Rune Carousel",
+    shortLabel: "Carousel",
+    description: "Floating 3D procedural rune cards rotated by horizontal hand motion.",
+    defaultGesture: null,
+    interactive: true,
+  },
+  assembly: {
+    id: "assembly",
+    label: "3D Cube Assembly",
+    shortLabel: "Assembly",
+    description: "Interactive exploded 3D cube controlled by hand depth and pinch.",
+    defaultGesture: "pinch",
+    interactive: true,
+  },
+};
+
+export const SPELL_ORDER: Exclude<SpellId, "none">[] = [
+  "mandala",
+  "energy_core",
+  "energy_beam",
+  "shield",
+  "portal",
+  "repulsor",
+  "web",
+  "lightning",
+  "carousel",
+  "assembly",
+];
+
+export const GESTURE_TO_SPELL_MAP: Partial<Record<MysticGesture, Exclude<SpellId, "none">>> = {
+  open_palm: "mandala",
+  closed_fist: "energy_core",
+  index_point: "energy_beam",
+  two_hands_facing: "shield",
+  two_hands_apart: "portal",
+  circular_motion: "lightning",
+  pinch: "assembly",
+  forward_push: "repulsor",
+};

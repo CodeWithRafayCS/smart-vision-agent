@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "canonical_models_dir": "models",
+  "mediapipe_wasm": {
+    "package": "@mediapipe/tasks-vision",
+    "version": "1.1.1",
+    "local_package_dir": "frontend/node_modules/@mediapipe/tasks-vision/wasm",
+    "web_base_path": "/wasm",
+    "cdn_fallback_url": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.1/wasm",
+    "required_files": [
+      "vision_wasm_internal.js",
+      "vision_wasm_internal.wasm",
+      "vision_wasm_nosimd_internal.js",
+      "vision_wasm_nosimd_internal.wasm"
+    ]
+  },
+  "models": {
+    "gesture_recognizer": {
+      "filename": "gesture_recognizer.task",
+      "local_path": "models/gesture_recognizer.task",
+      "web_path": "/models/gesture_recognizer.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task",
+      "description": "MediaPipe Gesture Recognizer & Hand Landmarker task bundle (float16)",
+      "license": "Apache-2.0",
+      "required": true
+    },
+    "face_landmarker": {
+      "filename": "face_landmarker.task",
+      "local_path": "models/face_landmarker.task",
+      "web_path": "/models/face_landmarker.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task",
+      "description": "MediaPipe Face Landmarker dense 478-point mesh model (float16)",
+      "license": "Apache-2.0",
+      "required": true
+    },
+    "pose_landmarker": {
+      "filename": "pose_landmarker_full.task",
+      "local_path": "models/pose_landmarker_full.task",
+      "web_path": "/models/pose_landmarker_full.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
+      "description": "MediaPipe Pose Landmarker 33-point body model (full/float16)",
+      "license": "Apache-2.0",
+      "required": true
+    },
+    "yolov8n": {
+      "filename": "yolov8n.pt",
+      "local_path": "models/yolov8n.pt",
+      "legacy_root_path": "yolov8n.pt",
+      "url": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8n.pt",
+      "description": "Ultralytics YOLOv8n COCO-80 object detection weights (legacy default)",
+      "license": "AGPL-3.0",
+      "required": true
+    }
+  },
+  "ultralytics_suite": {
+    "repo_url": "https://github.com/ultralytics/ultralytics",
+    "vendor_reference_dir": "vendor/ultralytics",
+    "release_tag": "v8.4.0",
+    "base_dir": "models/ultralytics",
+    "tasks": {
+      "detect": {
+        "filename": "yolo26n.pt",
+        "local_path": "models/ultralytics/detect/yolo26n.pt",
+        "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt",
+        "description": "Ultralytics YOLO26n COCO-80 object detection (2.4M params, 40.9 mAP)",
+        "license": "AGPL-3.0",
+        "required": false
+      },
+      "segment": {
+        "filename": "yolo26n-seg.pt",
+        "local_path": "models/ultralytics/segment/yolo26n-seg.pt",
+        "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-seg.pt",
+        "description": "Ultralytics YOLO26n-seg COCO-80 instance segmentation (boxes + masks)",
+        "license": "AGPL-3.0",
+        "required": false
+      },
+      "pose": {
+        "filename": "yolo26n-pose.pt",
+        "local_path": "models/ultralytics/pose/yolo26n-pose.pt",
+        "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-pose.pt",
+        "description": "Ultralytics YOLO26n-pose COCO-17 body keypoint pose estimation",
+        "license": "AGPL-3.0",
+        "required": false
+      },
+      "classify": {
+        "filename": "yolo26n-cls.pt",
+        "local_path": "models/ultralytics/classify/yolo26n-cls.pt",
+        "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-cls.pt",
+        "description": "Ultralytics YOLO26n-cls ImageNet-1000 image classification",
+        "license": "AGPL-3.0",
+        "required": false
+      },
+      "open_vocab": {
+        "filename": "yoloe-26n-seg-pf.pt",
+        "local_path": "models/ultralytics/open_vocab/yoloe-26n-seg-pf.pt",
+        "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26n-seg-pf.pt",
+        "description": "Ultralytics YOLOE-26n prompt-free open-vocabulary detection/segmentation (4,585 classes including pen, pencil, glasses, watch, charger)",
+        "license": "AGPL-3.0",
+        "required": false
+      }
+    }
+  },
+  "mediapipe_suite": {
+    "repo_url": "https://github.com/google-ai-edge/mediapipe",
+    "vendor_reference_dir": "vendor/mediapipe",
+    "package_version": "1.1.1",
+    "base_dir": "models/mediapipe",
+    "tasks": {
+      "image_segmenter": {
+        "filename": "selfie_segmenter_landscape.tflite",
+        "local_path": "models/mediapipe/image_segmenter/selfie_segmenter_landscape.tflite",
+        "web_path": "/models/mediapipe/image_segmenter/selfie_segmenter_landscape.tflite",
+        "url": "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter_landscape/float16/latest/selfie_segmenter_landscape.tflite",
+        "description": "MediaPipe Selfie Segmenter (landscape float16) for real-time background blur and cutout",
+        "license": "Apache-2.0",
+        "required": false
+      },
+      "face_detector": {
+        "filename": "blaze_face_short_range.tflite",
+        "local_path": "models/mediapipe/face_detector/blaze_face_short_range.tflite",
+        "web_path": "/models/mediapipe/face_detector/blaze_face_short_range.tflite",
+        "url": "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite",
+        "description": "MediaPipe BlazeFace short-range multi-face detector (float16)",
+        "license": "Apache-2.0",
+        "required": false
+      }
+    }
+  },
+  "optional_3d_assets": {
+    "local_dir": "models",
+    "web_base_path": "/models",
+    "inventory_file": "assets/asset_inventory.json",
+    "required": false,
+    "description": "Optional GLB 3D AR face/body accessories excluded from Git and downloaded/placed manually in models/.",
+    "expected_filenames": [
+      "animatronic__eyes.glb",
+      "aphmau_werewolf_ears_2.0.glb",
+      "beard_3d_model_free.glb",
+      "bfbbr-dream_bubble_moustache.glb",
+      "bunny_ears_headband_no_textures.glb",
+      "cap.glb",
+      "churs_mask.glb",
+      "cowboy_hat_free.glb",
+      "face_mask.glb",
+      "free_sunglasses_set_lowpoly.glb",
+      "hat.glb",
+      "headphone_with_deer_ear_lowpole.glb",
+      "helmet_mask_shemagh_pack.glb",
+      "helmet_with_grotesque_visor.glb",
+      "kings_crown.glb",
+      "military_armor_3d_model.glb",
+      "military_hat.glb",
+      "mustache.glb",
+      "pubg_mobile_s7_beard.glb",
+      "the_official_father_mask_from_the_band_skynd.glb",
+      "unicorn_horn.glb",
+      "wings.glb"
+    ]
+  }
+}

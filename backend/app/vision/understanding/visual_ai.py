@@ -7,164 +7,35 @@ optionally uses Google Gemini multimodal reasoning when enabled.
 
 from __future__ import annotations
 
-from collections import Counter
-from typing import Any, Dict, List, Optional
+import asyncio
+from collections import Counter, OrderedDict
+import base64
+import copy
+import hashlib
+import threading
+import time
+from typing import Any, Dict, List, Optional, Tuple
 import cv2
 import httpx
 import numpy as np
 
+from backend.app.agent.gemini_service import _validate_model_name
 from backend.app.core.config import settings
-from backend.app.vision.object_detection.detector import ObjectDetectionService
-
-
-# Knowledge base for local offline object explanations across everyday COCO items
-OBJECT_DESCRIPTIONS: Dict[str, Dict[str, str]] = {
-    "book": {
-        "name": "Book",
-        "description": "A bound collection of printed or written pages containing text, literature, or reference material.",
-        "usage": "Used for reading, studying, research, and reference.",
-    },
-    "cell phone": {
-        "name": "Smartphone",
-        "description": "A portable electronic device combining cellular communication with mobile computing.",
-        "usage": "Used for calls, messaging, browsing, apps, photography, and navigation.",
-    },
-    "laptop": {
-        "name": "Laptop Computer",
-        "description": "A portable personal computer with an integrated display, keyboard, and trackpad.",
-        "usage": "Used for programming, productivity, studying, media creation, and browsing.",
-    },
-    "bottle": {
-        "name": "Bottle",
-        "description": "A narrow-necked container typically made of plastic, glass, or metal.",
-        "usage": "Used for holding and carrying liquids such as water or beverages.",
-    },
-    "cup": {
-        "name": "Cup / Mug",
-        "description": "An open-top drinking vessel, often with a handle.",
-        "usage": "Used for drinking hot or cold beverages such as coffee, tea, or water.",
-    },
-    "wine glass": {
-        "name": "Glass",
-        "description": "A stemmed or clear drinking glass.",
-        "usage": "Used for serving beverages.",
-    },
-    "bowl": {
-        "name": "Bowl",
-        "description": "A round, deep dish for holding food or liquids.",
-        "usage": "Used for serving meals, snacks, or mixing ingredients.",
-    },
-    "keyboard": {
-        "name": "Computer Keyboard",
-        "description": "An input peripheral featuring alphanumeric and function keys.",
-        "usage": "Used for typing text, entering commands, and keyboard shortcuts.",
-    },
-    "mouse": {
-        "name": "Computer Mouse",
-        "description": "A handheld pointing device that tracks motion on a surface.",
-        "usage": "Used to move the cursor, click, and interact with software interfaces.",
-    },
-    "remote": {
-        "name": "Remote Control",
-        "description": "A handheld wireless controller with buttons.",
-        "usage": "Used to operate televisions, air conditioners, or media devices from a distance.",
-    },
-    "tv": {
-        "name": "Monitor / TV Screen",
-        "description": "An electronic display screen for visual output.",
-        "usage": "Used for viewing computer interfaces, videos, and presentations.",
-    },
-    "backpack": {
-        "name": "Backpack",
-        "description": "A bag carried on the shoulders with straps.",
-        "usage": "Used for carrying books, laptops, and everyday essentials.",
-    },
-    "handbag": {
-        "name": "Handbag / Bag",
-        "description": "A portable bag for personal belongings.",
-        "usage": "Used for carrying items like wallets, keys, and phones.",
-    },
-    "scissors": {
-        "name": "Scissors",
-        "description": "A hand-operated cutting tool with two pivoted blades.",
-        "usage": "Used for cutting paper, cardboard, cloth, or packaging.",
-    },
-    "chair": {
-        "name": "Chair",
-        "description": "A piece of furniture designed for seating.",
-        "usage": "Used for sitting and ergonomic support while working or resting.",
-    },
-    "clock": {
-        "name": "Clock / Watch",
-        "description": "A timekeeping device with an analog or digital face.",
-        "usage": "Used for tracking time and scheduling.",
-    },
-    "umbrella": {
-        "name": "Umbrella",
-        "description": "A folding canopy supported by ribs on a handle.",
-        "usage": "Used for protection against rain or sunlight.",
-    },
-    "toothbrush": {
-        "name": "Toothbrush",
-        "description": "A small handheld brush with bristles on one end.",
-        "usage": "Used for oral hygiene and cleaning teeth.",
-    },
-    "apple": {
-        "name": "Apple",
-        "description": "A round edible fruit.",
-        "usage": "Eaten fresh as a snack or used in cooking.",
-    },
-    "banana": {
-        "name": "Banana",
-        "description": "An elongated curved fruit with a peel.",
-        "usage": "Eaten as a nutritious fruit snack.",
-    },
-    "orange": {
-        "name": "Orange",
-        "description": "A round citrus fruit.",
-        "usage": "Eaten fresh or juiced.",
-    },
-    "sports ball": {
-        "name": "Ball",
-        "description": "A spherical ball used in sports or recreation.",
-        "usage": "Used for playing games and physical exercise.",
-    },
-    "potted plant": {
-        "name": "Potted Plant",
-        "description": "A decorative or indoor plant growing in a container.",
-        "usage": "Used for indoor decoration and air freshening.",
-    },
-    "vase": {
-        "name": "Vase",
-        "description": "An open container often made of glass or ceramic.",
-        "usage": "Used for holding cut flowers or as room decor.",
-    },
-    "teddy bear": {
-        "name": "Stuffed Toy / Teddy Bear",
-        "description": "A soft plush stuffed toy.",
-        "usage": "Used as a toy, comfort item, or room decoration.",
-    },
-    "fork": {
-        "name": "Fork",
-        "description": "A dining utensil with prongs.",
-        "usage": "Used for picking up and eating solid food.",
-    },
-    "spoon": {
-        "name": "Spoon",
-        "description": "A utensil with a shallow oval bowl.",
-        "usage": "Used for eating liquids, soups, or stirring beverages.",
-    },
-    "knife": {
-        "name": "Knife",
-        "description": "A bladed tool or dining utensil.",
-        "usage": "Used for cutting or slicing food.",
-    },
-    "person": {
-        "name": "Person",
-        "description": "A human figure visible in front of the camera.",
-        "usage": "Active user in the Smart Vision AI camera view.",
-    },
-}
+from backend.app.vision.object_detection.detector import (
+    ObjectDetectionService,
+)
+from backend.app.vision.object_detection.memory import visual_memory_manager
+from backend.app.vision.ultralytics_hub import UltralyticsMultiTaskService
+from backend.app.vision.understanding.object_intelligence import (
+    OBJECT_DESCRIPTIONS,
+    answer_object_question,
+    build_object_inventory,
+    compute_spatial_relationships as _compute_spatial_relationships,
+    describe_region as _describe_region,
+    lookup_object_intelligence,
+)
+from backend.app.vision.understanding.ocr import LocalOCRService, assess_frame_quality
+from backend.app.vision.understanding.scene_intelligence import infer_scene_activity
 
 
 def _describe_dominant_color(bgr_roi: np.ndarray) -> str:
@@ -216,34 +87,343 @@ def _score_primary_candidate(det: Dict[str, Any]) -> float:
     return float(det["confidence"]) * (0.65 + 0.35 * centrality + min(0.35, area))
 
 
+def _detect_image_mime(image_input: str, raw_b64: str) -> str:
+    """Derive actual image MIME type from data-URI prefix or decoded magic bytes."""
+    if image_input.startswith("data:") and ";" in image_input:
+        header = image_input.split(";", 1)[0][5:].strip().lower()
+        if header in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
+            return "image/jpeg" if header == "image/jpg" else header
+    try:
+        prefix = base64.b64decode(raw_b64[:32], validate=False)
+        if prefix.startswith(b"\x89PNG\r\n\x1a\n"):
+            return "image/png"
+        if prefix.startswith(b"RIFF") and prefix[8:12] == b"WEBP":
+            return "image/webp"
+    except Exception:
+        pass
+    return "image/jpeg"
+
+
 class VisualUnderstandingService:
+    _cache_lock = threading.Lock()
+    _scene_cache: OrderedDict[str, Tuple[float, Dict[str, Any]]] = OrderedDict()
+    _cache_ttl_seconds = 4.0
+    _cache_max_entries = 4
+
+    @classmethod
+    def reset_cache(cls) -> None:
+        with cls._cache_lock:
+            cls._scene_cache.clear()
+
+    @classmethod
+    def _get_cached_result(cls, key: str) -> Optional[Dict[str, Any]]:
+        now = time.monotonic()
+        with cls._cache_lock:
+            item = cls._scene_cache.get(key)
+            if item is None:
+                return None
+            ts, payload = item
+            if (now - ts) > cls._cache_ttl_seconds:
+                cls._scene_cache.pop(key, None)
+                return None
+            cls._scene_cache.move_to_end(key)
+            copied = copy.deepcopy(payload)
+            copied["cached"] = True
+            return copied
+
+    @classmethod
+    def _put_cached_result(cls, key: str, payload: Dict[str, Any]) -> None:
+        now = time.monotonic()
+        with cls._cache_lock:
+            while len(cls._scene_cache) >= cls._cache_max_entries:
+                cls._scene_cache.popitem(last=False)
+            cls._scene_cache[key] = (now, copy.deepcopy(payload))
+
+    @staticmethod
+    def _decode_frame(image_base64: str) -> Tuple[str, np.ndarray]:
+        raw_b64 = image_base64.split(",", 1)[1] if "," in image_base64 else image_base64
+        detector = ObjectDetectionService.get_instance()
+        bgr_img = detector.decode_base64_bgr(raw_b64)
+        if bgr_img is None:
+            raise ValueError("Invalid or undecodable base64 image payload.")
+        return raw_b64, bgr_img
+
+    @staticmethod
+    def _prepare_frame_and_detections(
+        raw_b64: str,
+        allow_cloud_without_detector: bool,
+    ) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
+        """Decode image frame and run local multi-pass YOLO off the event loop."""
+        detector = ObjectDetectionService.get_instance()
+        bgr_img = detector.decode_base64_bgr(raw_b64)
+        if bgr_img is None:
+            raise ValueError("Invalid or undecodable base64 image payload.")
+
+        if not detector.is_ready():
+            if allow_cloud_without_detector:
+                return bgr_img, []
+            detector.require_ready()
+
+        detections = detector.detect_for_understanding(bgr_img)
+
+        # Enhance on-demand understanding with local 4,585-class YOLOE-26 open-vocabulary detection
+        # (catches everyday handheld items like pen, pencil, watch, glasses, charger absent from COCO-80)
+        if detector.resolved_path is not None:
+            try:
+                hub = UltralyticsMultiTaskService.get_instance()
+                if hub.is_open_vocab_available():
+                    open_dets = hub.detect_open_vocab_bgr(bgr_img, confidence_threshold=0.24)
+                    if open_dets:
+                        # Prefer open-vocab labels for non-person items when COCO only had low-conf guesses
+                        strong_open = [d for d in open_dets if d["label"] not in {"person", "man", "woman", "boy", "girl", "human face", "face"}]
+                        if strong_open:
+                            high_conf_coco = [
+                                d for d in detections
+                                if d["label"] == "person" or d["confidence"] >= 0.55
+                            ]
+                            merged = list(strong_open)
+                            seen_labels = {d["label"].lower() for d in merged}
+                            for d in high_conf_coco:
+                                if d["label"].lower() not in seen_labels:
+                                    merged.append(d)
+                                    seen_labels.add(d["label"].lower())
+                            merged.sort(key=lambda d: d["confidence"], reverse=True)
+                            detections = merged
+            except Exception as exc:
+                print(f"[VisualUnderstandingService] Open-vocab YOLOE skipped: {exc}")
+
+        return bgr_img, detections
+
+    @staticmethod
+    async def extract_ocr(
+        image_base64: str,
+        language: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Extract visible text locally off the FastAPI event loop."""
+        def _sync_ocr() -> Dict[str, Any]:
+            _, bgr_img = VisualUnderstandingService._decode_frame(image_base64)
+            return LocalOCRService.get_instance().extract_text_bgr(bgr_img, language=language)
+
+        return await asyncio.to_thread(_sync_ocr)
+
+    @staticmethod
+    def _build_scene_structure(
+        detections: List[Dict[str, Any]],
+        bgr_img: Optional[np.ndarray],
+        ocr_result: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Assemble grounded scene facts separately from inferred summary text."""
+        quality = assess_frame_quality(bgr_img) if bgr_img is not None else {
+            "poor_quality": False,
+            "warnings": [],
+            "mean_luma": 128.0,
+            "blur_variance": 100.0,
+        }
+        mean_luma = float(quality.get("mean_luma", 128.0))
+        lighting = "dim" if mean_luma < 50 else ("bright" if mean_luma > 210 else "normal")
+
+        detected_facts: List[Dict[str, Any]] = []
+        for d in detections[:8]:
+            lbl = d["label"].lower()
+            info = OBJECT_DESCRIPTIONS.get(lbl, {})
+            dom_color = VisualUnderstandingService._extract_box_color(bgr_img, d["box"]) if lbl != "person" else ""
+            detected_facts.append(
+                {
+                    "label": d["label"],
+                    "display_name": info.get("name", d["label"].capitalize()),
+                    "confidence": d["confidence"],
+                    "color": dom_color or None,
+                    "region": _describe_region(d["box"]),
+                    "box": d["box"],
+                }
+            )
+
+        spatial_rels = _compute_spatial_relationships(detections)
+        inventory = build_object_inventory(detections)
+        activity_inference = infer_scene_activity(detections, inventory=inventory)
+
+        ocr_fact: Optional[Dict[str, Any]] = None
+        if ocr_result is not None:
+            ocr_fact = {
+                "status": ocr_result.get("status"),
+                "available": bool(ocr_result.get("available")),
+                "engine": ocr_result.get("engine"),
+                "text": ocr_result.get("text", ""),
+                "line_count": len(ocr_result.get("lines") or []),
+                "block_count": len(ocr_result.get("blocks") or []),
+                "confidence_supported": bool(ocr_result.get("confidence_supported", False)),
+            }
+
+        # Compose concise grounded summary strictly from verified facts
+        parts: List[str] = []
+        non_person_facts = [f for f in detected_facts if f["label"] != "person"]
+        if non_person_facts:
+            item_phrases = [
+                f"{(f['color'] + ' ') if f['color'] else ''}{f['display_name']} ({int(f['confidence'] * 100)}%)"
+                for f in non_person_facts[:4]
+            ]
+            parts.append(f"Detected items: {', '.join(item_phrases)}.")
+        elif any(f["label"] == "person" for f in detected_facts):
+            parts.append("A person is visible in the frame with no distinct handheld object detected.")
+        else:
+            parts.append("No standard COCO-80 objects were confidently detected.")
+
+        pair_rels = [r["description"] for r in spatial_rels if r["object"] != "frame"]
+        if pair_rels:
+            parts.append(pair_rels[0])
+        elif spatial_rels:
+            parts.append(spatial_rels[0]["description"])
+
+        if ocr_fact and ocr_fact["text"]:
+            snippet = ocr_fact["text"].replace("\n", " ")[:140]
+            parts.append(f"Visible text extracted: \"{snippet}\".")
+        elif ocr_fact and ocr_fact["status"] in {"unavailable", "timeout", "error"}:
+            parts.append(f"Local OCR engine is {ocr_fact['status']} on this host.")
+
+        if lighting == "dim":
+            parts.append("Scene lighting appears dim.")
+
+        inferred_summary = " ".join(parts).strip()
+
+        return {
+            "facts": {
+                "detected_objects": detected_facts,
+                "object_count": len(detections),
+                "spatial_relationships": spatial_rels,
+                "lighting": lighting,
+                "mean_luma": mean_luma,
+                "quality_warnings": quality.get("warnings", []),
+                "ocr": ocr_fact,
+            },
+            "inventory": inventory,
+            "activity_inference": activity_inference,
+            "spatial_relationships": [r["description"] for r in spatial_rels],
+            "interpretations": {
+                "activity": activity_inference,
+                "note": "Interpretations are heuristic hypotheses from object classes, not verified facts.",
+            },
+            "inferred_summary": inferred_summary,
+            "summary": inferred_summary,
+            "grounding_note": (
+                "Facts report raw detector labels, HSV color estimates, bounding-box geometry, "
+                "and OCR output; activity_inference and inferred_summary are heuristic syntheses."
+            ),
+        }
+
     @staticmethod
     async def analyze_frame(
         image_base64: str,
         user_prompt: str = "Identify the main object in front of the camera and describe what it is used for.",
+        include_ocr: Optional[bool] = None,
+        language: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Analyze a frame with local multi-pass YOLO + OpenCV attributes and optional Gemini AI."""
+        """Analyze a frame with local multi-pass YOLO, OpenCV attributes, optional local OCR, and optional Gemini AI."""
         raw_b64 = image_base64.split(",", 1)[1] if "," in image_base64 else image_base64
+        image_mime = _detect_image_mime(image_base64, raw_b64)
+        cloud_enabled = bool(settings.allow_cloud_vision and settings.vision_api_key)
+        prompt_lower = (user_prompt or "").lower()
+        wants_ocr = (
+            include_ocr
+            if include_ocr is not None
+            else any(w in prompt_lower for w in ["title", "read", "text", "what does it say", "ocr", "written", "label"])
+        )
 
-        detector = ObjectDetectionService.get_instance()
-        bgr_img = detector.decode_base64_bgr(raw_b64)
-        detections = detector.detect_for_understanding(bgr_img) if bgr_img is not None else []
+        # Check raw payload cache BEFORE running expensive double-pass YOLO + YOLOE-26 inference (M-3)
+        raw_hash = hashlib.sha256(raw_b64.encode("ascii", errors="ignore")).hexdigest()[:24]
+        cache_key = f"frame:{raw_hash}:{int(wants_ocr)}:{language or settings.ocr_default_language}:{prompt_lower[:80]}:{int(cloud_enabled)}"
+        cached = VisualUnderstandingService._get_cached_result(cache_key)
+        if cached is not None:
+            return cached
 
-        if settings.allow_cloud_vision and settings.vision_api_key:
-            cloud_res = await VisualUnderstandingService._query_gemini(raw_b64, user_prompt)
+        bgr_img, detections = await asyncio.to_thread(
+            VisualUnderstandingService._prepare_frame_and_detections,
+            raw_b64,
+            cloud_enabled,
+        )
+
+        ocr_result: Optional[Dict[str, Any]] = None
+        if wants_ocr:
+            ocr_result = await asyncio.to_thread(
+                LocalOCRService.get_instance().extract_text_bgr,
+                bgr_img,
+                language,
+            )
+
+        if cloud_enabled:
+            cloud_res = await VisualUnderstandingService._query_gemini(
+                raw_b64, user_prompt, mime_type=image_mime
+            )
             if cloud_res.get("status") == "ok":
-                return {
+                scene = await asyncio.to_thread(
+                    VisualUnderstandingService._build_scene_structure,
+                    detections,
+                    bgr_img,
+                    ocr_result,
+                )
+                payload = {
                     "status": "ok",
                     "mode": "cloud_multimodal",
                     "answer": cloud_res["text"],
                     "detections": detections,
+                    "scene": scene,
+                    **({"ocr": ocr_result} if ocr_result is not None else {}),
                 }
+                VisualUnderstandingService._put_cached_result(cache_key, payload)
+                return payload
+            # Fallback to local explanation only if local detector is actually ready
+            ObjectDetectionService.get_instance().require_ready()
 
-        return VisualUnderstandingService._generate_local_explanation(
-            detections=detections,
-            user_prompt=user_prompt,
-            bgr_img=bgr_img,
+        result = await asyncio.to_thread(
+            VisualUnderstandingService._generate_local_explanation,
+            detections,
+            user_prompt,
+            bgr_img,
+            ocr_result,
         )
+        VisualUnderstandingService._put_cached_result(cache_key, result)
+        return result
+
+    @staticmethod
+    async def analyze_scene(
+        image_base64: str,
+        user_prompt: str = "Describe the objects, visible text, and spatial layout of the scene.",
+        include_ocr: bool = True,
+        language: Optional[str] = None,
+        session_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Produce structured contextual scene understanding combining YOLO, geometry, OCR, activity inference, and temporal diff."""
+        res = await VisualUnderstandingService.analyze_frame(
+            image_base64=image_base64,
+            user_prompt=user_prompt,
+            include_ocr=include_ocr,
+            language=language,
+        )
+        scene = res.get("scene") or {}
+        if session_id is not None and scene:
+            changes = await asyncio.to_thread(
+                visual_memory_manager.record_scene_snapshot,
+                session_id,
+                scene,
+                res.get("detections") or [],
+            )
+            scene["temporal_changes"] = changes
+            res["scene"] = scene
+        if "summary" not in res:
+            res["summary"] = scene.get("summary") or res.get("answer", "")
+
+        # Tailor answer directly for activity or change questions on fresh frames
+        p_low = (user_prompt or "").lower()
+        if any(p in p_low for p in ("main activity", "suggested activity", "activity suggested", "what activity")):
+            hyp = (scene.get("activity_inference") or {}).get("hypothesis")
+            if hyp:
+                res["answer"] = f"Inferred activity: {hyp}"
+                res["summary"] = res["answer"]
+        elif any(p in p_low for p in ("anything changed", "has anything changed", "since the previous", "previous observation")):
+            ch_sum = (scene.get("temporal_changes") or {}).get("summary")
+            if ch_sum:
+                res["answer"] = ch_sum
+                res["summary"] = ch_sum
+        return res
 
     @staticmethod
     def _extract_box_color(bgr_img: Optional[np.ndarray], box: Dict[str, Any]) -> str:
@@ -265,9 +445,77 @@ class VisualUnderstandingService:
         detections: List[Dict[str, Any]],
         user_prompt: str,
         bgr_img: Optional[np.ndarray] = None,
+        ocr_result: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        """Generate structured visual explanation using detected objects, colors, and prompt intent."""
+        """Generate structured visual explanation using detected objects, colors, OCR, and prompt intent."""
         prompt_lower = (user_prompt or "").lower()
+        scene = VisualUnderstandingService._build_scene_structure(detections, bgr_img, ocr_result)
+
+        # Handle explicit OCR text extraction result first when OCR ran
+        is_ocr_prompt = any(w in prompt_lower for w in ["title", "read", "text", "what does it say", "ocr", "written", "label"])
+        is_scene_prompt = any(w in prompt_lower for w in ["scene", "spatial", "layout", "around", "happening", "context", "describe the scene"])
+
+        if is_ocr_prompt and ocr_result is not None:
+            ocr_text = (ocr_result.get("text") or "").strip()
+            ocr_status = ocr_result.get("status")
+            if ocr_text:
+                answer = f"I extracted this text locally ({ocr_result.get('engine')}): \"{ocr_text}\""
+            elif ocr_status == "unavailable":
+                answer = (
+                    "Local OCR is unavailable on this host. "
+                    "Hold an object in view for detection, or enable optional Cloud Vision (Gemini) if needed."
+                )
+            elif ocr_status == "unsupported_language":
+                answer = ocr_result.get("error") or "The requested OCR language is not installed locally."
+            else:
+                warn_suffix = (
+                    f" Note: {' '.join(ocr_result['quality_warnings'])}"
+                    if ocr_result.get("quality_warnings")
+                    else ""
+                )
+                answer = (
+                    "No readable text was detected in this camera frame. "
+                    "Hold the text steady, closer to the center, and ensure good lighting."
+                    + warn_suffix
+                )
+            primary_name = (
+                OBJECT_DESCRIPTIONS.get(detections[0]["label"].lower(), {}).get(
+                    "name", detections[0]["label"].capitalize()
+                )
+                if detections
+                else None
+            )
+            return {
+                "status": "ok",
+                "mode": "local_inference",
+                "answer": answer,
+                "primary_object": primary_name,
+                "confidence": detections[0]["confidence"] if detections else None,
+                "detections": detections,
+                "ocr": ocr_result,
+                "scene": scene,
+            }
+
+        if is_scene_prompt:
+            return {
+                "status": "ok",
+                "mode": "local_inference",
+                "answer": scene["summary"],
+                "summary": scene["summary"],
+                "primary_object": (
+                    scene["facts"]["detected_objects"][0]["display_name"]
+                    if scene["facts"]["detected_objects"]
+                    else None
+                ),
+                "confidence": (
+                    scene["facts"]["detected_objects"][0]["confidence"]
+                    if scene["facts"]["detected_objects"]
+                    else None
+                ),
+                "detections": detections,
+                "scene": scene,
+                **({"ocr": ocr_result} if ocr_result is not None else {}),
+            }
 
         if not detections:
             color_hint = ""
@@ -300,6 +548,8 @@ class VisualUnderstandingService:
                 "answer": answer,
                 "detections": [],
                 "primary_object": None,
+                "scene": scene,
+                **({"ocr": ocr_result} if ocr_result is not None else {}),
             }
 
         non_person = [d for d in detections if d["label"] != "person"]
@@ -315,22 +565,22 @@ class VisualUnderstandingService:
         dom_color = VisualUnderstandingService._extract_box_color(bgr_img, primary["box"])
         color_prefix = f"{dom_color} " if dom_color and label != "person" else ""
         pos_phrase = _describe_position(primary["box"])
+        inventory = build_object_inventory(detections)
+        intelligence_items = [item["intelligence"] for item in inventory["items"][:6]]
 
-        # Count query
-        if any(w in prompt_lower for w in ["how many", "count"]):
-            counts = Counter(d["label"] for d in detections)
-            parts = [
-                f"{cnt} {(OBJECT_DESCRIPTIONS.get(lbl.lower(), {}).get('name', lbl)).lower()}{'s' if cnt > 1 else ''}"
-                for lbl, cnt in counts.items()
-            ]
-            answer = f"I currently detect {len(detections)} item(s): {', '.join(parts)}."
+        # Contextual location / proximity / count questions against live frame detections
+        if any(p in prompt_lower for p in ["where is", "where are", "near each other", "next to", "what is near", "how many", "count"]):
+            qa = answer_object_question(user_prompt, detections, has_live_frame=False)
             return {
                 "status": "ok",
                 "mode": "local_inference",
-                "answer": answer,
+                "answer": qa["speech"],
                 "primary_object": object_name,
                 "confidence": primary["confidence"],
                 "detections": detections,
+                "inventory": qa["inventory"],
+                "intelligence_items": qa["intelligence_items"],
+                "scene": scene,
             }
 
         # Color query
@@ -346,29 +596,31 @@ class VisualUnderstandingService:
                 "primary_object": object_name,
                 "confidence": primary["confidence"],
                 "detections": detections,
+                "inventory": inventory,
+                "intelligence_items": intelligence_items,
+                "scene": scene,
             }
 
         # Purpose / usage query
-        if any(w in prompt_lower for w in ["what is this used for", "used for", "purpose", "why use"]):
-            usage = info["usage"] if info else f"This is an everyday {label} used for common daily tasks."
-            answer = f"You are showing a {color_prefix}{object_name} ({conf}% confidence). {usage}"
-        # Reading / OCR query
-        elif any(w in prompt_lower for w in ["title", "read", "text", "what does it say", "ocr"]):
-            if label == "book":
-                answer = (
-                    f"I recognize a {color_prefix}Book ({conf}% confidence) {pos_phrase}. "
-                    "Offline mode identifies the book itself; enable Cloud Vision (Gemini) in settings for full page and title OCR."
-                )
-            else:
-                answer = (
-                    f"I see a {color_prefix}{object_name} ({conf}% confidence) {pos_phrase}. "
-                    "Enable Cloud Vision (Gemini) in settings if you want me to read fine printed text on it."
-                )
+        if any(w in prompt_lower for w in ["what is this used for", "commonly used for", "used for", "purpose", "why use"]):
+            intel = lookup_object_intelligence(label, confidence=primary["confidence"], region=_describe_region(primary["box"]), color=dom_color)
+            usage = intel["known_facts"]["purpose"]
+            chars = (
+                f" Typical traits: {', '.join(intel['known_facts']['characteristics'])}."
+                if intel["known_facts"]["characteristics"]
+                else ""
+            )
+            answer = f"You are showing a {color_prefix}{object_name} ({conf}% confidence). {usage}{chars}"
         # Only a person detected (e.g. item held too close or obscured)
         elif label == "person" and not non_person:
             answer = (
                 f"I see you ({conf}% confidence), but no distinct handheld object is clearly framed yet. "
                 "Hold the item slightly forward in the center of the camera so its full shape is visible."
+            )
+        elif conf < 45:
+            answer = (
+                f"Low-confidence guess: this looks somewhat like a {color_prefix}{object_name} ({conf}% confidence), "
+                "which may be inaccurate. Hold the item steady and centered in good light for a clearer read."
             )
         else:
             desc = info["description"] if info else f"It is identified as a {label}."
@@ -389,12 +641,29 @@ class VisualUnderstandingService:
             "primary_object": object_name,
             "confidence": primary["confidence"],
             "detections": detections,
+            "inventory": inventory,
+            "intelligence_items": intelligence_items,
+            "scene": scene,
+            **({"ocr": ocr_result} if ocr_result is not None else {}),
         }
 
     @staticmethod
-    async def _query_gemini(raw_b64: str, prompt: str) -> Dict[str, Any]:
-        """Query Google Gemini Multimodal Vision API."""
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={settings.vision_api_key}"
+    async def _query_gemini(
+        raw_b64: str,
+        prompt: str,
+        mime_type: str = "image/jpeg",
+    ) -> Dict[str, Any]:
+        """Query Google Gemini Multimodal Vision API using configured model & header credentials."""
+        configured_model = (settings.vision_model or settings.gemini_model).strip()
+        model = _validate_model_name(configured_model)
+        if not model:
+            return {"status": "error", "error": "Invalid or unconfigured Gemini vision model name."}
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": settings.vision_api_key,
+        }
         payload = {
             "contents": [
                 {
@@ -408,7 +677,7 @@ class VisualUnderstandingService:
                         },
                         {
                             "inline_data": {
-                                "mime_type": "image/jpeg",
+                                "mime_type": mime_type,
                                 "data": raw_b64,
                             }
                         },
@@ -422,14 +691,14 @@ class VisualUnderstandingService:
         }
 
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                res = await client.post(url, json=payload)
+            async with httpx.AsyncClient(timeout=max(2.0, float(settings.gemini_timeout_seconds))) as client:
+                res = await client.post(url, headers=headers, json=payload)
                 if res.status_code == 200:
                     data = res.json()
                     candidates = data.get("candidates", [])
                     if candidates:
                         text = candidates[0]["content"]["parts"][0]["text"].strip()
-                        return {"status": "ok", "text": text}
+                        return {"status": "ok", "text": text, "model": model}
                 return {"status": "error", "error": f"API error {res.status_code}"}
         except Exception as e:
             return {"status": "error", "error": str(e)}

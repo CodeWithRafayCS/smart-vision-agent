@@ -262,7 +262,9 @@ export function SettingsModal({
               <div className="status-card">
                 <span className="status-title">YOLO Object Model:</span>
                 <span className={`status-val ${health?.object_model_ready ? "ok" : "err"}`}>
-                  {health?.object_model_ready ? "READY (YOLOv8)" : "INITIALIZING"}
+                  {health?.object_model_ready
+                    ? `READY (${(health.object_model_name || "yolov8n.pt").split(/[/\\]/).pop()})`
+                    : "INITIALIZING"}
                 </span>
               </div>
               <div className="status-card">

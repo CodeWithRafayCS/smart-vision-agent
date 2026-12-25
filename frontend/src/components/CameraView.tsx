@@ -5,13 +5,19 @@ interface CameraViewProps {
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   threeCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
   bodyCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
+  yoloOverlayCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
+  mysticCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
+  studioHostRef?: React.RefObject<HTMLDivElement | null>;
+  studioActive?: boolean;
   isStreaming: boolean;
+  isPaused?: boolean;
   fps: number;
   error: string | null;
   actionToast: string | null;
   mirrorCamera?: boolean;
   onStart: () => void;
   onStop: () => void;
+  onTogglePause?: () => void;
 }
 
 export function CameraView({
@@ -19,13 +25,19 @@ export function CameraView({
   canvasRef,
   threeCanvasRef,
   bodyCanvasRef,
+  yoloOverlayCanvasRef,
+  mysticCanvasRef,
+  studioHostRef,
+  studioActive = false,
   isStreaming,
+  isPaused = false,
   fps,
   error,
   actionToast,
   mirrorCamera = true,
   onStart,
   onStop,
+  onTogglePause,
 }: CameraViewProps) {
   const mirrorStyle = mirrorCamera ? { transform: "scaleX(-1)" } : { transform: "none" };
 
@@ -67,15 +79,64 @@ export function CameraView({
           />
         )}
 
+        {/* Live Ultralytics YOLO26 Canvas Overlay (instance segmentation masks & COCO-17 pose) */}
+        {yoloOverlayCanvasRef && (
+          <canvas
+            ref={yoloOverlayCanvasRef}
+            className={`camera-canvas-overlay ${isStreaming ? "visible" : "hidden"}`}
+            style={{ ...mirrorStyle, zIndex: 8, pointerEvents: "none" }}
+          />
+        )}
+
+        {/* Isolated Mystic VFX Engine Overlay (draws mirror-aware full-frame SFX + 3D Sanctum) */}
+        {mysticCanvasRef && (
+          <canvas
+            ref={mysticCanvasRef}
+            className={`camera-canvas-overlay ${isStreaming ? "visible" : "hidden"}`}
+            style={{ transform: "none", zIndex: 9, pointerEvents: "none" }}
+          />
+        )}
+
+        {/* Creative Studio & X-Ray Mirror un-mirrored full-stage host */}
+        {studioHostRef && (
+          <div
+            ref={studioHostRef}
+            className={`camera-studio-host ${isStreaming && studioActive ? "visible" : "hidden"}`}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              transform: "none",
+              zIndex: 10,
+              pointerEvents: "none",
+              display: isStreaming && studioActive ? "block" : "none",
+            }}
+          />
+        )}
+
         {/* Compact Corner FPS Indicator (Unobtrusive) */}
         {isStreaming && (
           <>
             <div className="hud-fps-floating" aria-label="Frames per second">
-              {fps > 0 ? fps.toFixed(1) : "--"} FPS
+              {isPaused ? "PAUSED" : `${fps > 0 ? fps.toFixed(1) : "--"} FPS`}
             </div>
 
+            {isPaused && onTogglePause && (
+              <div className="action-toast-banner paused-banner" role="status">
+                <span>Preview paused</span>
+                <button
+                  type="button"
+                  className="btn-resume-inline"
+                  onClick={onTogglePause}
+                >
+                  Resume
+                </button>
+              </div>
+            )}
+
             {/* Dynamic Action Trigger Banner */}
-            {actionToast && (
+            {!isPaused && actionToast && (
               <div className="action-toast-banner" role="status">
                 ⚡ {actionToast}
               </div>
@@ -101,7 +162,7 @@ export function CameraView({
           <div className="camera-idle-placeholder">
             <div className="idle-badge-row">
               <span className="idle-spec-badge">1080p FULL HD</span>
-              <span className="idle-spec-badge">6-DoF AR</span>
+              <span className="idle-spec-badge">3D Face AR</span>
               <span className="idle-spec-badge">ZERO STORAGE</span>
             </div>
             <div className="idle-lens-ring" aria-hidden="true">

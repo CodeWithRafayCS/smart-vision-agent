@@ -1,0 +1,94 @@
+{
+  "gestures": {
+    "landmarks": {
+      "WRIST": 0,
+      "THUMB_CMC": 1,
+      "THUMB_MCP": 2,
+      "THUMB_IP": 3,
+      "THUMB_TIP": 4,
+      "INDEX_MCP": 5,
+      "INDEX_PIP": 6,
+      "INDEX_DIP": 7,
+      "INDEX_TIP": 8,
+      "MIDDLE_MCP": 9,
+      "MIDDLE_PIP": 10,
+      "MIDDLE_DIP": 11,
+      "MIDDLE_TIP": 12,
+      "RING_MCP": 13,
+      "RING_PIP": 14,
+      "RING_DIP": 15,
+      "RING_TIP": 16,
+      "PINKY_MCP": 17,
+      "PINKY_PIP": 18,
+      "PINKY_DIP": 19,
+      "PINKY_TIP": 20
+    },
+    "canonical": {
+      "THUMBS_UP": "Thumbs Up",
+      "OPEN_PALM": "Open Palm",
+      "PEACE": "Peace",
+      "OK": "OK",
+      "FIST": "Fist",
+      "NONE": "None"
+    },
+    "actions": {
+      "Open Palm": "Toggle Mode Menu",
+      "Peace": "Switch Next Filter",
+      "Fist": "Clear Overlays",
+      "Thumbs Up": "Confirm / Snapshot",
+      "OK": "Toggle Push-to-Talk"
+    },
+    "safe_ui_actions": [
+      "none",
+      "next_tab",
+      "prev_tab",
+      "toggle_settings_panel",
+      "toggle_dev_panel",
+      "scroll_down",
+      "scroll_up",
+      "pause_resume_preview",
+      "next_filter",
+      "clear_overlays",
+      "toggle_object_mode"
+    ],
+    "default_ui_mappings": {
+      "Open Palm": "toggle_settings_panel",
+      "Peace": "next_filter",
+      "Fist": "clear_overlays",
+      "Thumbs Up": "next_tab",
+      "OK": "pause_resume_preview"
+    },
+    "thresholds": {
+      "ok_circle_ratio": 0.12,
+      "min_palm_width": 0.04,
+      "peace_separation_ratio": 0.25,
+      "confidence_threshold": 0.65,
+      "stability_window": 7,
+      "stability_min_hits": 5,
+      "cooldown_seconds": 0.65,
+      "neutral_reset_required": true
+    }
+  },
+  "face_anchors": {
+    "ANCHOR_NOSE_TIP": 1,
+    "ANCHOR_FOREHEAD_TOP": 10,
+    "ANCHOR_CHIN": 152,
+    "ANCHOR_PHILTRUM": 164,
+    "ANCHOR_LEFT_EYE_OUTER": 33,
+    "ANCHOR_LEFT_EYE_INNER": 133,
+    "ANCHOR_LEFT_EYE_CENTER": 159,
+    "ANCHOR_RIGHT_EYE_OUTER": 263,
+    "ANCHOR_RIGHT_EYE_INNER": 362,
+    "ANCHOR_RIGHT_EYE_CENTER": 386,
+    "ANCHOR_LEFT_TEMPLE": 127,
+    "ANCHOR_RIGHT_TEMPLE": 356,
+    "ANCHOR_MOUTH_LEFT": 61,
+    "ANCHOR_MOUTH_RIGHT": 291
+  },
+  "ar_defaults": {
+    "glasses_scale": 2.15,
+    "hat_scale": 2.6,
+    "hat_forehead_offset_ratio": 0.18,
+    "mustache_scale": 1.3
+  }
+}

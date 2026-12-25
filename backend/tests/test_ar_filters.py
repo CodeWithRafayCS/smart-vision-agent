@@ -121,6 +121,7 @@ def test_compute_glasses_placement() -> None:
     assert round(angle, 1) == 0.0
 
 
+@pytest.mark.integration
 def test_face_filter_processor_contract() -> None:
     """Verify FaceFilterProcessor satisfies Section 5.4 start / process / stop contract."""
     import importlib.util

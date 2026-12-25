@@ -2,47 +2,61 @@
 Pure Python geometric rules and custom OK gesture classifier.
 Evaluates 21 normalized hand landmarks according to Section 3.4 & Phase 3.
 Features tilt-compensated anatomical extension checking.
+
+Shared canonical constants (indices, names, actions, thresholds) are loaded
+from shared/config/vision_constants.json to avoid drift with browser TS rules.
 """
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+_CONSTANTS_PATH = (
+    Path(__file__).resolve().parents[4] / "shared" / "config" / "vision_constants.json"
+)
+with open(_CONSTANTS_PATH, "r", encoding="utf-8") as _fp:
+    _GESTURE_CONSTANTS = json.load(_fp)["gestures"]
+
+_LM = _GESTURE_CONSTANTS["landmarks"]
+_CAN = _GESTURE_CONSTANTS["canonical"]
+
 # MediaPipe 21 Hand Landmark Indices
-WRIST = 0
-THUMB_CMC = 1
-THUMB_MCP = 2
-THUMB_IP = 3
-THUMB_TIP = 4
+WRIST = _LM["WRIST"]
+THUMB_CMC = _LM["THUMB_CMC"]
+THUMB_MCP = _LM["THUMB_MCP"]
+THUMB_IP = _LM["THUMB_IP"]
+THUMB_TIP = _LM["THUMB_TIP"]
 
-INDEX_MCP = 5
-INDEX_PIP = 6
-INDEX_DIP = 7
-INDEX_TIP = 8
+INDEX_MCP = _LM["INDEX_MCP"]
+INDEX_PIP = _LM["INDEX_PIP"]
+INDEX_DIP = _LM["INDEX_DIP"]
+INDEX_TIP = _LM["INDEX_TIP"]
 
-MIDDLE_MCP = 9
-MIDDLE_PIP = 10
-MIDDLE_DIP = 11
-MIDDLE_TIP = 12
+MIDDLE_MCP = _LM["MIDDLE_MCP"]
+MIDDLE_PIP = _LM["MIDDLE_PIP"]
+MIDDLE_DIP = _LM["MIDDLE_DIP"]
+MIDDLE_TIP = _LM["MIDDLE_TIP"]
 
-RING_MCP = 13
-RING_PIP = 14
-RING_DIP = 15
-RING_TIP = 16
+RING_MCP = _LM["RING_MCP"]
+RING_PIP = _LM["RING_PIP"]
+RING_DIP = _LM["RING_DIP"]
+RING_TIP = _LM["RING_TIP"]
 
-PINKY_MCP = 17
-PINKY_PIP = 18
-PINKY_DIP = 19
-PINKY_TIP = 20
+PINKY_MCP = _LM["PINKY_MCP"]
+PINKY_PIP = _LM["PINKY_PIP"]
+PINKY_DIP = _LM["PINKY_DIP"]
+PINKY_TIP = _LM["PINKY_TIP"]
 
 # Canonical 5 Gestures
-GESTURE_THUMBS_UP = "Thumbs Up"
-GESTURE_OPEN_PALM = "Open Palm"
-GESTURE_PEACE = "Peace"
-GESTURE_OK = "OK"
-GESTURE_FIST = "Fist"
-GESTURE_NONE = "None"
+GESTURE_THUMBS_UP = _CAN["THUMBS_UP"]
+GESTURE_OPEN_PALM = _CAN["OPEN_PALM"]
+GESTURE_PEACE = _CAN["PEACE"]
+GESTURE_OK = _CAN["OK"]
+GESTURE_FIST = _CAN["FIST"]
+GESTURE_NONE = _CAN["NONE"]
 
 ALL_GESTURES = [
     GESTURE_THUMBS_UP,
@@ -52,14 +66,33 @@ ALL_GESTURES = [
     GESTURE_FIST,
 ]
 
-# Action mapping from Phase 3 specification table
-GESTURE_ACTIONS: Dict[str, str] = {
-    GESTURE_OPEN_PALM: "Toggle Mode Menu",
-    GESTURE_PEACE: "Switch Next Filter",
-    GESTURE_FIST: "Clear Overlays",
-    GESTURE_THUMBS_UP: "Confirm / Snapshot",
-    GESTURE_OK: "Toggle Push-to-Talk",
+# Action mapping from Phase 3 specification table (preserved for backward compatibility)
+GESTURE_ACTIONS: Dict[str, str] = dict(_GESTURE_CONSTANTS["actions"])
+
+# Phase 14 explicit allowlist of harmless, application-level UI actions
+SAFE_UI_ACTIONS = frozenset(_GESTURE_CONSTANTS.get("safe_ui_actions", ["none"]))
+DEFAULT_UI_ACTION_MAPPINGS: Dict[str, str] = {
+    k: v
+    for k, v in _GESTURE_CONSTANTS.get("default_ui_mappings", {}).items()
+    if v in SAFE_UI_ACTIONS
 }
+
+
+def is_safe_ui_action(action_id: Optional[str]) -> bool:
+    """Return True strictly when action_id is in the harmless UI action allowlist."""
+    return isinstance(action_id, str) and action_id in SAFE_UI_ACTIONS
+
+
+def normalize_handedness(label: Optional[str]) -> Optional[str]:
+    """Normalize MediaPipe handedness labels consistently to 'Left', 'Right', or None."""
+    if not isinstance(label, str):
+        return None
+    cleaned = label.strip().lower()
+    if cleaned == "left":
+        return "Left"
+    if cleaned == "right":
+        return "Right"
+    return None
 
 
 def dist_2d(p1: Any, p2: Any) -> float:

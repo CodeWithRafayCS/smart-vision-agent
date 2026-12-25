@@ -1,36 +1,47 @@
 """
 Face landmark anchors, geometric transform calculations, and jitter smoothing.
 Features adaptive velocity-dependent EMA filtering (One-Euro style) and 3D head pose estimation.
+
+Shared MediaPipe face landmark indices are loaded from shared/config/vision_constants.json
+to match browser AR overlays without drift.
 """
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+_CONSTANTS_PATH = (
+    Path(__file__).resolve().parents[4] / "shared" / "config" / "vision_constants.json"
+)
+with open(_CONSTANTS_PATH, "r", encoding="utf-8") as _fp:
+    _FA = json.load(_fp)["face_anchors"]
+
 # Key MediaPipe Face Mesh Landmark Indices
-ANCHOR_NOSE_TIP = 1
-ANCHOR_FOREHEAD_TOP = 10
-ANCHOR_CHIN = 152
-ANCHOR_PHILTRUM = 164
+ANCHOR_NOSE_TIP = _FA["ANCHOR_NOSE_TIP"]
+ANCHOR_FOREHEAD_TOP = _FA["ANCHOR_FOREHEAD_TOP"]
+ANCHOR_CHIN = _FA["ANCHOR_CHIN"]
+ANCHOR_PHILTRUM = _FA["ANCHOR_PHILTRUM"]
 
 # Eye landmarks
-ANCHOR_LEFT_EYE_OUTER = 33
-ANCHOR_LEFT_EYE_INNER = 133
-ANCHOR_LEFT_EYE_CENTER = 159
+ANCHOR_LEFT_EYE_OUTER = _FA["ANCHOR_LEFT_EYE_OUTER"]
+ANCHOR_LEFT_EYE_INNER = _FA["ANCHOR_LEFT_EYE_INNER"]
+ANCHOR_LEFT_EYE_CENTER = _FA["ANCHOR_LEFT_EYE_CENTER"]
 
-ANCHOR_RIGHT_EYE_OUTER = 263
-ANCHOR_RIGHT_EYE_INNER = 362
-ANCHOR_RIGHT_EYE_CENTER = 386
+ANCHOR_RIGHT_EYE_OUTER = _FA["ANCHOR_RIGHT_EYE_OUTER"]
+ANCHOR_RIGHT_EYE_INNER = _FA["ANCHOR_RIGHT_EYE_INNER"]
+ANCHOR_RIGHT_EYE_CENTER = _FA["ANCHOR_RIGHT_EYE_CENTER"]
 
 # Temple landmarks (outer face bounds)
-ANCHOR_LEFT_TEMPLE = 127
-ANCHOR_RIGHT_TEMPLE = 356
+ANCHOR_LEFT_TEMPLE = _FA["ANCHOR_LEFT_TEMPLE"]
+ANCHOR_RIGHT_TEMPLE = _FA["ANCHOR_RIGHT_TEMPLE"]
 
 # Mouth corners
-ANCHOR_MOUTH_LEFT = 61
-ANCHOR_MOUTH_RIGHT = 291
+ANCHOR_MOUTH_LEFT = _FA["ANCHOR_MOUTH_LEFT"]
+ANCHOR_MOUTH_RIGHT = _FA["ANCHOR_MOUTH_RIGHT"]
 
 
 class EMAFilter:

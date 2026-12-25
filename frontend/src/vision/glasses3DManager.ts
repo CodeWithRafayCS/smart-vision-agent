@@ -7,47 +7,91 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { computeAdaptiveAlpha } from "./arGeometry";
+import {
+  AVAILABLE_3D_MODELS,
+  AnchorType,
+  CATALOG_POS_MAX,
+  CATALOG_POS_MIN,
+  CATALOG_SCALE_MAX,
+  CATALOG_SCALE_MIN,
+  GlassesStyle,
+  Model3DConfig,
+  ModelCategory,
+  resolveModelUrl,
+} from "./filterCatalog";
 
-export type GlassesStyle = "classic_black" | "woodgrain" | "gold_luxury" | "cyber_tint";
+const TEXTURE_SLOTS = [
+  "map",
+  "normalMap",
+  "roughnessMap",
+  "metalnessMap",
+  "emissiveMap",
+  "aoMap",
+  "alphaMap",
+] as const;
 
-export type ModelCategory =
-  | "Hats & Caps"
-  | "Glasses & Eyes"
-  | "Masks & Helmets"
-  | "Beards & Mustaches"
-  | "Ears & Horns"
-  | "Body & Wings";
+/**
+ * Safely disposes all Three.js geometries, materials, and texture maps under `root`
+ * without double-disposing shared references.
+ */
+export function disposeObject3DResources(root: THREE.Object3D): void {
+  const disposedGeometries = new Set<THREE.BufferGeometry>();
+  const disposedMaterials = new Set<THREE.Material>();
+  const disposedTextures = new Set<THREE.Texture>();
 
-export type AnchorType =
-  | "head_top"
-  | "forehead"
-  | "eyes"
-  | "nose_mouth"
-  | "mustache"
-  | "chin"
-  | "face_full"
-  | "ears"
-  | "neck_body"
-  | "back";
-
-export interface Model3DConfig {
-  id: string;
-  name: string;
-  category: ModelCategory;
-  icon: string;
-  url: string;
-  anchor: AnchorType;
-  /** Natural scaling relative to target facial measurement (1.0 = standard fit) */
-  scaleMultiplier: number;
-  /** Calibration rotation in degrees [X, Y, Z] */
-  rotationOffset?: [number, number, number];
-  /** Position offset in normalized face units [X, Y, Z] */
-  positionOffset?: [number, number, number];
-  /** Pivot offset inside bounding box [px, py, pz] normalized (-0.5 to 0.5) */
-  pivotOffset?: [number, number, number];
-  /** Optional list of mesh names to keep visible (for multi-item pack GLBs) */
-  keepMeshNames?: string[];
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (mesh.geometry && !disposedGeometries.has(mesh.geometry)) {
+      disposedGeometries.add(mesh.geometry);
+      mesh.geometry.dispose();
+    }
+    const mats = Array.isArray(mesh.material)
+      ? mesh.material
+      : mesh.material
+      ? [mesh.material]
+      : [];
+    for (const mat of mats) {
+      if (disposedMaterials.has(mat)) continue;
+      disposedMaterials.add(mat);
+      const record = mat as unknown as Record<string, unknown>;
+      for (const slot of TEXTURE_SLOTS) {
+        const tex = record[slot];
+        if (tex && typeof (tex as THREE.Texture).dispose === "function") {
+          const texture = tex as THREE.Texture;
+          if (!disposedTextures.has(texture)) {
+            disposedTextures.add(texture);
+            texture.dispose();
+          }
+        }
+      }
+      mat.dispose();
+    }
+  });
 }
+
+function disposeMaterialInstance(mat: THREE.Material | THREE.Material[] | null | undefined, keepTex?: THREE.Texture | null): void {
+  if (!mat) return;
+  const list = Array.isArray(mat) ? mat : [mat];
+  for (const m of list) {
+    const record = m as unknown as Record<string, unknown>;
+    for (const slot of TEXTURE_SLOTS) {
+      const tex = record[slot];
+      if (
+        tex &&
+        tex !== keepTex &&
+        typeof (tex as THREE.Texture).dispose === "function"
+      ) {
+        (tex as THREE.Texture).dispose();
+      }
+    }
+    m.dispose();
+  }
+}
+
+export type { AnchorType, GlassesStyle, Model3DConfig, ModelCategory };
+export { AVAILABLE_3D_MODELS };
 
 export interface HeadPoseTelemetry {
   isTracking: boolean;
@@ -63,265 +107,6 @@ export interface HeadPoseTelemetry {
   activeAnchor: string;
   trackingSource: "matrix" | "landmarks";
 }
-
-/** Complete catalog of all 3D models from the models directory */
-export const AVAILABLE_3D_MODELS: Model3DConfig[] = [
-  // --- Hats & Caps ---
-  {
-    id: "cowboy_hat",
-    name: "Cowboy Hat",
-    category: "Hats & Caps",
-    icon: "🤠",
-    url: "/models/cowboy_hat_free.glb",
-    anchor: "head_top",
-    scaleMultiplier: 1.52,
-    pivotOffset: [0, -0.44, 0],
-    positionOffset: [0, 0.0, -0.02],
-  },
-  {
-    id: "cap",
-    name: "Baseball Cap",
-    category: "Hats & Caps",
-    icon: "🧢",
-    url: "/models/cap.glb",
-    anchor: "head_top",
-    scaleMultiplier: 1.15,
-    rotationOffset: [0, 180, 0],
-    pivotOffset: [0, -0.45, 0],
-    positionOffset: [0, 0.0, 0.04],
-  },
-  {
-    id: "hat",
-    name: "Classic Top Hat",
-    category: "Hats & Caps",
-    icon: "🎩",
-    url: "/models/hat.glb",
-    anchor: "head_top",
-    scaleMultiplier: 1.22,
-    pivotOffset: [0, -0.46, 0],
-    positionOffset: [0, 0.0, 0],
-  },
-  {
-    id: "military_hat",
-    name: "Military Officer Beret",
-    category: "Hats & Caps",
-    icon: "🎖️",
-    url: "/models/military_hat.glb",
-    anchor: "head_top",
-    scaleMultiplier: 1.12,
-    pivotOffset: [0, -0.44, 0],
-    positionOffset: [0, 0.0, 0.02],
-  },
-  {
-    id: "kings_crown",
-    name: "King's Crown",
-    category: "Hats & Caps",
-    icon: "👑",
-    url: "/models/kings_crown.glb",
-    anchor: "head_top",
-    scaleMultiplier: 1.05,
-    pivotOffset: [0, -0.46, 0],
-    positionOffset: [0, 0.0, 0],
-  },
-
-  // --- Glasses & Eyes ---
-  {
-    id: "glasses3d",
-    name: "Classic 3D Glasses",
-    category: "Glasses & Eyes",
-    icon: "🕶️",
-    url: "/models/glasses/source/Glasses.gltf",
-    anchor: "eyes",
-    scaleMultiplier: 1.0,
-    pivotOffset: [0, 0, 0.42],
-    positionOffset: [0, 0.0, 0.01],
-  },
-  {
-    id: "free_sunglasses",
-    name: "Low-Poly Sunglasses",
-    category: "Glasses & Eyes",
-    icon: "😎",
-    url: "/models/free_sunglasses_set_lowpoly.glb",
-    anchor: "eyes",
-    scaleMultiplier: 1.04,
-    pivotOffset: [0, 0, 0.42],
-    positionOffset: [0, 0.0, 0.01],
-    keepMeshNames: ["Plane.001_Rayban_01_0"],
-  },
-  {
-    id: "animatronic_eyes",
-    name: "Cyber Animatronic Eyes",
-    category: "Glasses & Eyes",
-    icon: "🤖",
-    url: "/models/animatronic__eyes.glb",
-    anchor: "eyes",
-    scaleMultiplier: 0.9,
-    positionOffset: [0, 0.0, 0.04],
-  },
-
-  // --- Masks & Helmets ---
-  {
-    id: "face_mask",
-    name: "Medical Face Mask",
-    category: "Masks & Helmets",
-    icon: "😷",
-    url: "/models/face_mask.glb",
-    anchor: "nose_mouth",
-    scaleMultiplier: 1.0,
-    positionOffset: [0, -0.02, 0.04],
-  },
-  {
-    id: "churs_mask",
-    name: "Churs Ritual Mask",
-    category: "Masks & Helmets",
-    icon: "🎭",
-    url: "/models/churs_mask.glb",
-    anchor: "face_full",
-    scaleMultiplier: 1.15,
-    positionOffset: [0, 0.02, 0.05],
-  },
-  {
-    id: "shemagh_helmet",
-    name: "Tactical Shemagh Helmet",
-    category: "Masks & Helmets",
-    icon: "🪖",
-    url: "/models/helmet_mask_shemagh_pack.glb",
-    anchor: "face_full",
-    scaleMultiplier: 1.24,
-    positionOffset: [0, 0.08, 0.0],
-    keepMeshNames: ["Helmet_1_Prem_Helmet_1_Prem_0", "Helmet_1_Prem_Helmet_1_Glass_Prem_0"],
-  },
-  {
-    id: "grotesque_helmet",
-    name: "Knight Visor Helmet",
-    category: "Masks & Helmets",
-    icon: "⚔️",
-    url: "/models/helmet_with_grotesque_visor.glb",
-    anchor: "face_full",
-    scaleMultiplier: 1.26,
-    positionOffset: [0, 0.08, 0.02],
-  },
-  {
-    id: "skynd_mask",
-    name: "Band SKYND Mask",
-    category: "Masks & Helmets",
-    icon: "💀",
-    url: "/models/the_official_father_mask_from_the_band_skynd.glb",
-    anchor: "face_full",
-    scaleMultiplier: 1.14,
-    positionOffset: [0, 0.02, 0.04],
-  },
-
-  // --- Beards & Mustaches ---
-  {
-    id: "mustache_3d",
-    name: "Classic 3D Mustache",
-    category: "Beards & Mustaches",
-    icon: "👨",
-    url: "/models/mustache.glb",
-    anchor: "mustache",
-    scaleMultiplier: 1.15,
-    positionOffset: [0, 0.01, 0.03],
-  },
-  {
-    id: "bubble_mustache",
-    name: "Bubble Moustache",
-    category: "Beards & Mustaches",
-    icon: "🫧",
-    url: "/models/bfbbr-dream_bubble_moustache.glb",
-    anchor: "mustache",
-    scaleMultiplier: 1.18,
-    positionOffset: [0, 0.01, 0.03],
-  },
-  {
-    id: "full_beard",
-    name: "Full 3D Beard",
-    category: "Beards & Mustaches",
-    icon: "🧔",
-    url: "/models/beard_3d_model_free.glb",
-    anchor: "chin",
-    scaleMultiplier: 1.06,
-    positionOffset: [0, 0.04, 0.03],
-  },
-  {
-    id: "pubg_beard",
-    name: "Tactical S7 Beard",
-    category: "Beards & Mustaches",
-    icon: "🪓",
-    url: "/models/pubg_mobile_s7_beard.glb",
-    anchor: "chin",
-    scaleMultiplier: 1.02,
-    positionOffset: [0, 0.03, 0.03],
-  },
-
-  // --- Ears & Horns ---
-  {
-    id: "bunny_ears",
-    name: "Bunny Ears Headband",
-    category: "Ears & Horns",
-    icon: "🐰",
-    url: "/models/bunny_ears_headband_no_textures.glb",
-    anchor: "head_top",
-    scaleMultiplier: 1.08,
-    pivotOffset: [0, -0.45, 0],
-    positionOffset: [0, 0.0, 0],
-  },
-  {
-    id: "werewolf_ears",
-    name: "Werewolf Ears",
-    category: "Ears & Horns",
-    icon: "🐺",
-    url: "/models/aphmau_werewolf_ears_2.0.glb",
-    anchor: "head_top",
-    scaleMultiplier: 1.08,
-    pivotOffset: [0, -0.38, 0],
-    positionOffset: [0, 0.0, 0],
-  },
-  {
-    id: "unicorn_horn",
-    name: "Magical Unicorn Horn",
-    category: "Ears & Horns",
-    icon: "🦄",
-    url: "/models/unicorn_horn.glb",
-    anchor: "forehead",
-    scaleMultiplier: 0.42,
-    rotationOffset: [22, 0, 0],
-    pivotOffset: [0, -0.45, 0],
-    positionOffset: [0, 0.03, 0.05],
-  },
-  {
-    id: "headphone",
-    name: "Deer Ear Headphones",
-    category: "Ears & Horns",
-    icon: "🎧",
-    url: "/models/headphone_with_deer_ear_lowpole.glb",
-    anchor: "ears",
-    scaleMultiplier: 1.15,
-    positionOffset: [0, 0.04, 0.01],
-  },
-
-  // --- Body & Wings ---
-  {
-    id: "military_armor",
-    name: "Combat Body Armor",
-    category: "Body & Wings",
-    icon: "🛡️",
-    url: "/models/military_armor_3d_model.glb",
-    anchor: "neck_body",
-    scaleMultiplier: 2.2,
-    positionOffset: [0, -0.16, -0.06],
-  },
-  {
-    id: "wings",
-    name: "Angel Wings",
-    category: "Body & Wings",
-    icon: "🪽",
-    url: "/models/wings.glb",
-    anchor: "back",
-    scaleMultiplier: 3.4,
-    positionOffset: [0, -0.06, -0.35],
-  },
-];
 
 // MediaPipe landmark indices
 const LM_FOREHEAD_TOP = 10;
@@ -359,9 +144,13 @@ export class Glasses3DManager {
   private modelLoading: boolean = false;
 
   // In-memory model cache & in-flight deduplication
+  private static readonly MAX_CACHED_MODELS = 4;
   private modelCache = new Map<string, THREE.Group>();
   private inFlightLoads = new Map<string, Promise<void>>();
   private modelRequestSeq = 0;
+  private contextLost = false;
+  private handleContextLost: ((ev: Event) => void) | null = null;
+  private handleContextRestored: (() => void) | null = null;
 
   // Classic finishes support
   private frameMesh: THREE.Mesh | null = null;
@@ -375,14 +164,28 @@ export class Glasses3DManager {
   private userHeightOffset: number = 0.0;
   private userDepthOffset: number = 0.0;
 
-  // Tracking state & temporal smoothing
+  // Tracking state & temporal smoothing (reusable scratch objects eliminate per-frame GC churn)
   private smoothedPos = new THREE.Vector3();
   private smoothedQuat = new THREE.Quaternion();
   private smoothedScale = new THREE.Vector3(1, 1, 1);
+  private acquisitionBlend = 1.0;
   private hasFirstPose = false;
   private isCurrentlyTracking = false;
   private lostFramesCount = 0;
-  private readonly maxGraceFrames = 5;
+  private readonly maxGraceFrames = 6;
+  private readonly scratchPts = Array.from({ length: 14 }, () => new THREE.Vector3());
+  private readonly scratchEyeRight = new THREE.Vector3();
+  private readonly scratchEarRight = new THREE.Vector3();
+  private readonly scratchRight = new THREE.Vector3();
+  private readonly scratchFaceUp = new THREE.Vector3();
+  private readonly scratchForward = new THREE.Vector3();
+  private readonly scratchUp = new THREE.Vector3();
+  private readonly scratchTargetPos = new THREE.Vector3();
+  private readonly scratchTargetScale = new THREE.Vector3();
+  private readonly scratchHeadCenter = new THREE.Vector3();
+  private readonly scratchMat4 = new THREE.Matrix4();
+  private readonly scratchQuat = new THREE.Quaternion();
+  private readonly scratchEuler = new THREE.Euler(0, 0, 0, "YXZ");
 
   // Telemetry
   private lastPitch = 0;
@@ -415,6 +218,8 @@ export class Glasses3DManager {
     this.renderer.setClearColor(0x000000, 0);
     // Keep 1:1 pixel ratio so 1080p overlay rendering stays fast and responsive
     this.renderer.setPixelRatio(1);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.setSize(canvas.width || 640, canvas.height || 480, false);
 
     this.setupLighting();
@@ -423,22 +228,67 @@ export class Glasses3DManager {
     this.scene.add(this.filterRoot);
     this.filterRoot.visible = false;
 
-    void this.setModel(this.activeModelId);
+    // Handle WebGL context loss/recovery cleanly
+    this.handleContextLost = (ev: Event) => {
+      ev.preventDefault();
+      this.contextLost = true;
+    };
+    this.handleContextRestored = () => {
+      this.contextLost = false;
+      this.renderer.setSize(this.canvas.width || 640, this.canvas.height || 480, false);
+    };
+    this.canvas.addEventListener("webglcontextlost", this.handleContextLost);
+    this.canvas.addEventListener("webglcontextrestored", this.handleContextRestored);
+    // Defer GLB model loading until the user actually selects a 3D filter (M-9)
+  }
+
+  private touchModelCache(id: string, group: THREE.Group): void {
+    if (this.modelCache.has(id)) {
+      this.modelCache.delete(id);
+    }
+    this.modelCache.set(id, group);
+    this.evictOverflowModels();
+  }
+
+  private evictOverflowModels(): void {
+    while (this.modelCache.size > Glasses3DManager.MAX_CACHED_MODELS) {
+      let victimKey: string | null = null;
+      for (const k of this.modelCache.keys()) {
+        if (k !== this.activeModelId) {
+          victimKey = k;
+          break;
+        }
+      }
+      if (!victimKey) break;
+      const victim = this.modelCache.get(victimKey);
+      this.modelCache.delete(victimKey);
+      if (victim) {
+        if (victimKey === "glasses3d") {
+          this.frameMesh = null;
+          this.handlesMesh = null;
+          this.lensesMesh = null;
+        }
+        disposeObject3DResources(victim);
+      }
+    }
   }
 
   private setupLighting(): void {
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.6);
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b2f2a, 1.05);
+    this.scene.add(hemiLight);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
     this.scene.add(ambientLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0xffffff, 2.4);
-    dirLight1.position.set(0, 100, 250);
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 2.2);
+    dirLight1.position.set(0, 120, 260);
     this.scene.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0xaaccff, 1.2);
+    const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 1.1);
     dirLight2.position.set(-180, 50, 150);
     this.scene.add(dirLight2);
 
-    const dirLight3 = new THREE.DirectionalLight(0xffeedd, 1.0);
+    const dirLight3 = new THREE.DirectionalLight(0xfde68a, 0.95);
     dirLight3.position.set(180, -40, 150);
     this.scene.add(dirLight3);
   }
@@ -488,6 +338,7 @@ export class Glasses3DManager {
 
     if (this.modelCache.has(modelId)) {
       const cached = this.modelCache.get(modelId)!;
+      this.touchModelCache(modelId, cached);
       this.filterRoot.clear();
       this.filterRoot.add(cached);
 
@@ -527,7 +378,7 @@ export class Glasses3DManager {
       if (modelId === "glasses3d" && !this.woodTexture) {
         const texLoader = new THREE.TextureLoader();
         texLoader.load(
-          "/models/glasses/textures/brown_wood_panel_20131024_1589026876.jpg",
+          resolveModelUrl("/models/glasses/textures/brown_wood_panel_20131024_1589026876.jpg"),
           (tex) => {
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
@@ -615,7 +466,7 @@ export class Glasses3DManager {
             this.inspectGlassesMeshes(pivotGroup);
           }
 
-          this.modelCache.set(modelId, pivotGroup);
+          this.touchModelCache(modelId, pivotGroup);
 
           // Only attach to scene if this is still the latest requested model
           if (this.modelRequestSeq === reqId) {
@@ -681,7 +532,7 @@ export class Glasses3DManager {
   }
 
   public setSizeMultiplier(multiplier: number): void {
-    this.userSizeMultiplier = Math.max(0.4, Math.min(multiplier, 2.5));
+    this.userSizeMultiplier = Math.max(CATALOG_SCALE_MIN, Math.min(multiplier, CATALOG_SCALE_MAX));
   }
 
   public getSizeMultiplier(): number {
@@ -689,7 +540,7 @@ export class Glasses3DManager {
   }
 
   public setHeightOffset(offset: number): void {
-    this.userHeightOffset = Math.max(-0.5, Math.min(offset, 0.5));
+    this.userHeightOffset = Math.max(CATALOG_POS_MIN, Math.min(offset, CATALOG_POS_MAX));
   }
 
   public getHeightOffset(): number {
@@ -697,7 +548,7 @@ export class Glasses3DManager {
   }
 
   public setDepthOffset(offset: number): void {
-    this.userDepthOffset = Math.max(-0.5, Math.min(offset, 0.5));
+    this.userDepthOffset = Math.max(CATALOG_POS_MIN, Math.min(offset, CATALOG_POS_MAX));
   }
 
   public getDepthOffset(): number {
@@ -731,6 +582,7 @@ export class Glasses3DManager {
         lensRoughness = 0.08;
       }
 
+      disposeMaterialInstance(this.lensesMesh.material, this.woodTexture);
       this.lensesMesh.material = new THREE.MeshStandardMaterial({
         color: lensColor,
         roughness: lensRoughness,
@@ -742,8 +594,15 @@ export class Glasses3DManager {
     }
 
     const applyToFrameAndHandles = (mat: THREE.Material) => {
-      if (this.frameMesh) this.frameMesh.material = mat.clone();
-      if (this.handlesMesh) this.handlesMesh.material = mat.clone();
+      if (this.frameMesh) {
+        disposeMaterialInstance(this.frameMesh.material, this.woodTexture);
+        this.frameMesh.material = mat.clone();
+      }
+      if (this.handlesMesh) {
+        disposeMaterialInstance(this.handlesMesh.material, this.woodTexture);
+        this.handlesMesh.material = mat.clone();
+      }
+      mat.dispose();
     };
 
     if (this.currentStyle === "woodgrain" && this.woodTexture) {
@@ -811,38 +670,54 @@ export class Glasses3DManager {
       this.lostFramesCount++;
       if (this.lostFramesCount > this.maxGraceFrames) {
         this.isCurrentlyTracking = false;
+        this.hasFirstPose = false;
+        this.acquisitionBlend = 0.86;
         this.filterRoot.visible = false;
         if (this.headOccluderMesh) this.headOccluderMesh.visible = false;
+      } else if (this.isCurrentlyTracking && this.modelLoaded) {
+        // Gentle scale fade during brief grace hold prevents abrupt pop-out flicker
+        const graceFactor = Math.max(0.88, 1 - this.lostFramesCount * 0.02);
+        this.filterRoot.scale.copy(this.smoothedScale).multiplyScalar(graceFactor);
       }
       return;
     }
 
+    const wasTracking = this.isCurrentlyTracking;
     this.lostFramesCount = 0;
     this.isCurrentlyTracking = true;
     this.filterRoot.visible = true;
+    if (!wasTracking) {
+      this.acquisitionBlend = 0.86;
+    } else {
+      this.acquisitionBlend = Math.min(1.0, this.acquisitionBlend + (1.0 - this.acquisitionBlend) * 0.35);
+    }
 
-    const toPx = (lm: { x: number; y: number; z?: number }): THREE.Vector3 => {
+    const writePx = (
+      out: THREE.Vector3,
+      lm: { x: number; y: number; z?: number }
+    ): THREE.Vector3 => {
       const zVal = lm.z ?? 0;
-      return new THREE.Vector3(
+      return out.set(
         (lm.x - 0.5) * canvasW,
         -(lm.y - 0.5) * canvasH,
         -zVal * canvasW
       );
     };
 
-    const pForehead = toPx(landmarks[LM_FOREHEAD_TOP]);
-    const pForeheadMid = toPx(landmarks[LM_FOREHEAD_MID]);
-    const pNoseBridge = toPx(landmarks[LM_NOSE_BRIDGE]);
-    const pLeftEye = toPx(landmarks[LM_LEFT_EYE_OUTER]);
-    const pLeftEyeInner = toPx(landmarks[LM_LEFT_EYE_INNER]);
-    const pRightEye = toPx(landmarks[LM_RIGHT_EYE_OUTER]);
-    const pRightEyeInner = toPx(landmarks[LM_RIGHT_EYE_INNER]);
-    const pLeftEar = toPx(landmarks[LM_LEFT_EAR]);
-    const pRightEar = toPx(landmarks[LM_RIGHT_EAR]);
-    const pPhiltrum = toPx(landmarks[LM_PHILTRUM]);
-    const pChin = toPx(landmarks[LM_CHIN]);
-    const pLeftMouth = toPx(landmarks[LM_LEFT_MOUTH]);
-    const pRightMouth = toPx(landmarks[LM_RIGHT_MOUTH]);
+    const pForehead = writePx(this.scratchPts[0], landmarks[LM_FOREHEAD_TOP]);
+    const pForeheadMid = writePx(this.scratchPts[1], landmarks[LM_FOREHEAD_MID]);
+    const pNoseBridge = writePx(this.scratchPts[2], landmarks[LM_NOSE_BRIDGE]);
+    const pLeftEye = writePx(this.scratchPts[3], landmarks[LM_LEFT_EYE_OUTER]);
+    const pLeftEyeInner = writePx(this.scratchPts[4], landmarks[LM_LEFT_EYE_INNER]);
+    const pRightEye = writePx(this.scratchPts[5], landmarks[LM_RIGHT_EYE_OUTER]);
+    const pRightEyeInner = writePx(this.scratchPts[6], landmarks[LM_RIGHT_EYE_INNER]);
+    const pLeftEar = writePx(this.scratchPts[7], landmarks[LM_LEFT_EAR]);
+    const pRightEar = writePx(this.scratchPts[8], landmarks[LM_RIGHT_EAR]);
+    const pPhiltrum = writePx(this.scratchPts[9], landmarks[LM_PHILTRUM]);
+    const pChin = writePx(this.scratchPts[10], landmarks[LM_CHIN]);
+    const pLeftMouth = writePx(this.scratchPts[11], landmarks[LM_LEFT_MOUTH]);
+    const pRightMouth = writePx(this.scratchPts[12], landmarks[LM_RIGHT_MOUTH]);
+    const pNoseTip = writePx(this.scratchPts[13], landmarks[LM_NOSE_TIP]);
 
     // Face measurements
     const earDist = pLeftEar.distanceTo(pRightEar);
@@ -851,71 +726,81 @@ export class Glasses3DManager {
     const mouthWidth = pLeftMouth.distanceTo(pRightMouth);
     const faceWidth = earDist > 10.0 ? earDist : eyeDist * 1.5;
 
+    if (!Number.isFinite(faceWidth) || !Number.isFinite(faceHeight) || faceWidth < 8 || faceHeight < 8) {
+      return;
+    }
+
     // 3D Head Orientation Basis directly in landmark pixel space (1:1 roll/yaw/pitch alignment)
-    const eyeRight = new THREE.Vector3().subVectors(pRightEye, pLeftEye).normalize();
-    const earRight = new THREE.Vector3().subVectors(pRightEar, pLeftEar).normalize();
-    const rightVec = new THREE.Vector3()
+    const eyeRight = this.scratchEyeRight.subVectors(pRightEye, pLeftEye).normalize();
+    const earRight = this.scratchEarRight.subVectors(pRightEar, pLeftEar).normalize();
+    const rightVec = this.scratchRight
+      .set(0, 0, 0)
       .addScaledVector(eyeRight, 0.75)
       .addScaledVector(earRight, 0.25)
       .normalize();
 
-    // Use glabella-to-philtrum plane so neutral straight-ahead posture has zero backward pitch skew
-    const faceUp = new THREE.Vector3().subVectors(pForeheadMid, pPhiltrum).normalize();
-    const forwardVec = new THREE.Vector3().crossVectors(rightVec, faceUp).normalize();
-    const upVec = new THREE.Vector3().crossVectors(forwardVec, rightVec).normalize();
+    // Use balanced forehead-to-chin & glabella-to-philtrum up vector so neutral posture has flat pitch
+    const faceUp = this.scratchFaceUp
+      .subVectors(pForehead, pChin)
+      .normalize()
+      .addScaledVector(this.scratchEyeRight.subVectors(pForeheadMid, pPhiltrum).normalize(), 0.5)
+      .normalize();
+    const forwardVec = this.scratchForward.crossVectors(rightVec, faceUp);
+    if (forwardVec.lengthSq() < 1e-6) return;
+    forwardVec.normalize();
+    const upVec = this.scratchUp.crossVectors(forwardVec, rightVec).normalize();
 
-    const rotMatrix = new THREE.Matrix4().makeBasis(rightVec, upVec, forwardVec);
-    const targetQuat = new THREE.Quaternion().setFromRotationMatrix(rotMatrix);
+    this.scratchMat4.makeBasis(rightVec, upVec, forwardVec);
+    const targetQuat = this.scratchQuat.setFromRotationMatrix(this.scratchMat4);
     this.lastTrackingSource = "landmarks";
     void facialTransformationMatrix;
 
-    const euler = new THREE.Euler().setFromQuaternion(targetQuat, "YXZ");
+    const euler = this.scratchEuler.setFromQuaternion(targetQuat, "YXZ");
     this.lastPitch = (euler.x * 180) / Math.PI;
     this.lastYaw = (euler.y * 180) / Math.PI;
     this.lastRoll = (euler.z * 180) / Math.PI;
 
     // Position and scale by anatomical anchor
     const config = this.activeConfig;
-    const targetPos = new THREE.Vector3();
+    const targetPos = this.scratchTargetPos.set(0, 0, 0);
     let baseWidth = faceWidth;
 
     switch (config.anchor) {
       case "head_top": {
-        baseWidth = faceWidth * 1.24;
-        // LM_FOREHEAD_TOP (10) is mid-forehead; step up onto top of skull so rim sits at hairline
+        baseWidth = faceWidth * 1.12;
+        // Landmark 10 is on the forehead, below the crown. Place the wearable above it
+        // so its normalized lower edge sits on the head instead of across the face.
         targetPos
           .copy(pForehead)
-          .addScaledVector(upVec, faceHeight * 0.24)
-          .addScaledVector(forwardVec, -faceWidth * 0.14);
+          .addScaledVector(upVec, faceHeight * 0.12)
+          .addScaledVector(forwardVec, -faceWidth * 0.20);
         break;
       }
 
       case "forehead": {
         baseWidth = faceWidth * 0.45;
         targetPos
-          .copy(pForeheadMid)
-          .addScaledVector(forwardVec, faceWidth * 0.05)
-          .addScaledVector(upVec, faceHeight * 0.12);
+          .copy(pForehead)
+          .addScaledVector(forwardVec, faceWidth * 0.04)
+          .addScaledVector(upVec, -faceHeight * 0.04);
         break;
       }
 
       case "eyes": {
-        baseWidth = eyeDist * 1.48;
-        const innerMid = new THREE.Vector3()
+        baseWidth = eyeDist * 1.44;
+        targetPos
           .addVectors(pLeftEyeInner, pRightEyeInner)
-          .multiplyScalar(0.5);
-        innerMid.lerp(pNoseBridge, 0.45);
-        targetPos.copy(innerMid);
+          .multiplyScalar(0.5)
+          .lerp(pNoseBridge, 0.45);
         break;
       }
 
       case "nose_mouth": {
         baseWidth = faceWidth * 0.96;
-        const pNoseTip = toPx(landmarks[LM_NOSE_TIP]);
         targetPos
           .copy(pNoseTip)
           .addScaledVector(forwardVec, faceWidth * 0.02)
-          .addScaledVector(upVec, -faceHeight * 0.06);
+          .addScaledVector(upVec, -faceHeight * 0.14);
         break;
       }
 
@@ -923,39 +808,37 @@ export class Glasses3DManager {
         baseWidth = mouthWidth * 1.35;
         targetPos
           .copy(pPhiltrum)
-          .add(forwardVec.clone().multiplyScalar(faceWidth * 0.03))
-          .add(upVec.clone().multiplyScalar(faceHeight * 0.01));
+          .addScaledVector(forwardVec, faceWidth * 0.04)
+          .addScaledVector(upVec, faceHeight * 0.015);
         break;
       }
 
       case "chin": {
-        baseWidth = faceWidth * 0.9;
-        // Move with jaw opening if mouth opens
+        baseWidth = faceWidth * 0.92;
         const jawOffset = mouthOpenScore * faceHeight * 0.08;
         targetPos
           .copy(pChin)
-          .add(forwardVec.clone().multiplyScalar(faceWidth * 0.02))
-          .add(upVec.clone().multiplyScalar(faceHeight * 0.05 - jawOffset));
+          .addScaledVector(forwardVec, faceWidth * 0.03)
+          .addScaledVector(upVec, faceHeight * 0.12 - jawOffset);
         break;
       }
 
       case "face_full": {
-        baseWidth = faceWidth * 1.18;
-        const pFaceCenter = new THREE.Vector3()
+        baseWidth = faceWidth * 1.12;
+        targetPos
           .addVectors(pNoseBridge, pPhiltrum)
-          .multiplyScalar(0.5);
-        targetPos.copy(pFaceCenter).add(forwardVec.clone().multiplyScalar(faceWidth * 0.04));
+          .multiplyScalar(0.5)
+          .addScaledVector(forwardVec, faceWidth * 0.04);
         break;
       }
 
       case "ears": {
-        baseWidth = faceWidth * 1.22;
-        const headCenter = new THREE.Vector3()
+        baseWidth = faceWidth * 1.16;
+        targetPos
           .addVectors(pLeftEar, pRightEar)
           .multiplyScalar(0.5)
-          .add(upVec.clone().multiplyScalar(faceHeight * 0.22))
-          .add(forwardVec.clone().multiplyScalar(-faceWidth * 0.12));
-        targetPos.copy(headCenter);
+          .addScaledVector(upVec, faceHeight * 0.02)
+          .addScaledVector(forwardVec, -faceWidth * 0.15);
         break;
       }
 
@@ -963,8 +846,8 @@ export class Glasses3DManager {
         baseWidth = faceWidth * 2.2;
         targetPos
           .copy(pChin)
-          .add(upVec.clone().multiplyScalar(-faceHeight * 0.35))
-          .add(forwardVec.clone().multiplyScalar(-faceWidth * 0.1));
+          .addScaledVector(upVec, -faceHeight * 0.35)
+          .addScaledVector(forwardVec, -faceWidth * 0.1);
         break;
       }
 
@@ -972,8 +855,8 @@ export class Glasses3DManager {
         baseWidth = faceWidth * 3.4;
         targetPos
           .copy(pChin)
-          .add(upVec.clone().multiplyScalar(-faceHeight * 0.1))
-          .add(forwardVec.clone().multiplyScalar(-faceWidth * 0.65));
+          .addScaledVector(upVec, -faceHeight * 0.1)
+          .addScaledVector(forwardVec, -faceWidth * 0.65);
         break;
       }
 
@@ -983,13 +866,15 @@ export class Glasses3DManager {
 
     if (config.positionOffset) {
       const [dx, dy, dz] = config.positionOffset;
-      targetPos.add(rightVec.clone().multiplyScalar(dx * faceWidth));
-      targetPos.add(upVec.clone().multiplyScalar(dy * faceHeight));
-      targetPos.add(forwardVec.clone().multiplyScalar(dz * faceWidth));
+      targetPos
+        .addScaledVector(rightVec, dx * faceWidth)
+        .addScaledVector(upVec, dy * faceHeight)
+        .addScaledVector(forwardVec, dz * faceWidth);
     }
 
-    targetPos.add(upVec.clone().multiplyScalar(this.userHeightOffset * faceHeight));
-    targetPos.add(forwardVec.clone().multiplyScalar(this.userDepthOffset * faceWidth));
+    targetPos
+      .addScaledVector(upVec, this.userHeightOffset * faceHeight)
+      .addScaledVector(forwardVec, this.userDepthOffset * faceWidth);
 
     // Compensate perspective foreshortening so (x, y) stays locked on exact facial pixels at any Z
     const camDist = this.camera.position.z || 1000;
@@ -1000,19 +885,27 @@ export class Glasses3DManager {
     targetPos.z = clampedZ;
 
     const targetModelScale = baseWidth * config.scaleMultiplier * this.userSizeMultiplier * perspFactor;
-    const targetScale = new THREE.Vector3(targetModelScale, targetModelScale, targetModelScale);
+    const targetScale = this.scratchTargetScale.set(
+      targetModelScale,
+      targetModelScale,
+      targetModelScale
+    );
     this.lastScaleVal = targetModelScale;
 
-    // Smoothing (adaptive EMA & Slerp)
+    // Speed-adaptive EMA & Slerp: rock-steady at rest, crisp during quick head turns
     if (!this.hasFirstPose) {
       this.smoothedPos.copy(targetPos);
       this.smoothedQuat.copy(targetQuat);
       this.smoothedScale.copy(targetScale);
       this.hasFirstPose = true;
     } else {
-      const posLerp = 0.55;
-      const rotSlerp = 0.52;
-      const scaleLerp = 0.42;
+      const posDelta = this.smoothedPos.distanceTo(targetPos);
+      const rotDelta = this.smoothedQuat.angleTo(targetQuat);
+      const scaleDelta = Math.abs(this.smoothedScale.x - targetScale.x);
+
+      const posLerp = computeAdaptiveAlpha(posDelta, 0.28, 0.78, Math.max(10, faceWidth * 0.14));
+      const rotSlerp = computeAdaptiveAlpha(rotDelta, 0.26, 0.74, 0.24);
+      const scaleLerp = computeAdaptiveAlpha(scaleDelta, 0.22, 0.65, Math.max(6, faceWidth * 0.12));
 
       this.smoothedPos.lerp(targetPos, posLerp);
       this.smoothedQuat.slerp(targetQuat, rotSlerp);
@@ -1021,29 +914,37 @@ export class Glasses3DManager {
 
     this.filterRoot.position.copy(this.smoothedPos);
     this.filterRoot.quaternion.copy(this.smoothedQuat);
-    this.filterRoot.scale.copy(this.smoothedScale);
+    this.filterRoot.scale.copy(this.smoothedScale).multiplyScalar(this.acquisitionBlend);
 
-    // Update Head Occluder position matching cranial center
-    if (this.headOccluderMesh && this.occluderEnabled) {
-      this.headOccluderMesh.visible = true;
-      const headCenter = new THREE.Vector3()
-        .addVectors(pLeftEar, pRightEar)
-        .multiplyScalar(0.5)
-        .addScaledVector(upVec, faceHeight * 0.1)
-        .addScaledVector(forwardVec, -faceWidth * 0.22);
-      const occZ = Math.max(-camDist * 0.4, Math.min(headCenter.z, camDist * 0.4));
-      const occPersp = (camDist - occZ) / camDist;
-      headCenter.x *= occPersp;
-      headCenter.y *= occPersp;
-      headCenter.z = occZ;
-      this.headOccluderMesh.position.copy(headCenter);
-      this.headOccluderMesh.quaternion.copy(this.smoothedQuat);
-      const headScale = faceWidth * 1.05 * occPersp;
-      this.headOccluderMesh.scale.set(headScale, headScale * 1.25, headScale * 1.1);
+    // Update Head Occluder: ONLY enabled for face/eye/side-arm wearables.
+    // Disable for `head_top` hats/caps/crowns/ears so the invisible sphere NEVER cuts bites out of brims or crowns!
+    if (this.headOccluderMesh) {
+      const useOccluder = this.occluderEnabled && config.anchor !== "head_top" && config.anchor !== "back";
+      this.headOccluderMesh.visible = useOccluder;
+      if (useOccluder) {
+        const headCenter = this.scratchHeadCenter
+          .addVectors(pLeftEar, pRightEar)
+          .multiplyScalar(0.5)
+          .addScaledVector(upVec, -faceHeight * 0.02)
+          .addScaledVector(forwardVec, -faceWidth * 0.42);
+        const occZ = Math.max(-camDist * 0.4, Math.min(headCenter.z, camDist * 0.4));
+        const occPersp = (camDist - occZ) / camDist;
+        headCenter.x *= occPersp;
+        headCenter.y *= occPersp;
+        headCenter.z = occZ;
+        this.headOccluderMesh.position.copy(headCenter);
+        this.headOccluderMesh.quaternion.copy(this.smoothedQuat);
+        this.headOccluderMesh.scale.set(
+          faceWidth * 0.80 * occPersp,
+          faceHeight * 0.72 * occPersp,
+          faceWidth * 0.76 * occPersp
+        );
+      }
     }
   }
 
   public render(): void {
+    if (this.contextLost) return;
     if (this.renderer && this.scene && this.camera) {
       this.renderer.render(this.scene, this.camera);
     }
@@ -1060,7 +961,13 @@ export class Glasses3DManager {
   public setVisible(visible: boolean): void {
     this.filterRoot.visible = visible && this.isCurrentlyTracking && this.modelLoaded;
     if (this.headOccluderMesh) {
-      this.headOccluderMesh.visible = visible && this.isCurrentlyTracking;
+      const useOccluder =
+        visible &&
+        this.isCurrentlyTracking &&
+        this.occluderEnabled &&
+        this.activeConfig.anchor !== "head_top" &&
+        this.activeConfig.anchor !== "back";
+      this.headOccluderMesh.visible = useOccluder;
     }
     if (!visible) {
       this.renderer.clear();
@@ -1090,8 +997,36 @@ export class Glasses3DManager {
   }
 
   public destroy(): void {
+    this.modelRequestSeq++;
     this.modelLoaded = false;
+    this.isCurrentlyTracking = false;
+    this.hasFirstPose = false;
+    this.filterRoot.clear();
+    if (this.handleContextLost) {
+      this.canvas.removeEventListener("webglcontextlost", this.handleContextLost);
+      this.handleContextLost = null;
+    }
+    if (this.handleContextRestored) {
+      this.canvas.removeEventListener("webglcontextrestored", this.handleContextRestored);
+      this.handleContextRestored = null;
+    }
+    for (const group of this.modelCache.values()) {
+      disposeObject3DResources(group);
+    }
     this.modelCache.clear();
+    this.inFlightLoads.clear();
+    if (this.headOccluderMesh) {
+      disposeObject3DResources(this.headOccluderMesh);
+      this.scene.remove(this.headOccluderMesh);
+      this.headOccluderMesh = null;
+    }
+    if (this.woodTexture) {
+      this.woodTexture.dispose();
+      this.woodTexture = null;
+    }
+    this.frameMesh = null;
+    this.handlesMesh = null;
+    this.lensesMesh = null;
     this.renderer.dispose();
   }
 }

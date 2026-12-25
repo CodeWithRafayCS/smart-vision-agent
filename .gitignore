@@ -30,15 +30,19 @@ npm-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Downloaded ML model weights & large 3D model binaries (never commit to GitHub)
+# Downloaded ML model weights, vendored repos & large 3D binaries (never commit to GitHub)
+vendor/
 models/*
 !models/.gitkeep
+!models/manifest.json
 frontend/public/models/
+frontend/public/wasm/
 glasses/
 *.pt
 *.pth
 *.onnx
 *.task
+*.tflite
 *.safetensors
 *.ckpt
 *.glb

@@ -6,6 +6,9 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { computeAdaptiveAlpha } from "./arGeometry";
+import { AVAILABLE_3D_MODELS, resolveModelUrl } from "./filterCatalog";
+import { disposeObject3DResources } from "./glasses3DManager";
 
 export interface PoseLandmark {
   x: number;
@@ -69,17 +72,33 @@ export class Body3DManager {
   private camera: THREE.PerspectiveCamera;
 
   private bodyRoot: THREE.Group = new THREE.Group();
-  private activeAccessory: BodyAccessoryType = "wings";
+  private activeAccessory: BodyAccessoryType = "none";
+  private loadSeq: number = 0;
 
   private modelCache = new Map<string, THREE.Group>();
   private modelLoaded: boolean = false;
   private isTracking: boolean = false;
 
-  // Smoothing
+  // Smoothing & grace hold (reusable scratch vectors eliminate per-frame allocations)
   private smoothedPos = new THREE.Vector3();
   private smoothedQuat = new THREE.Quaternion();
   private smoothedScale = new THREE.Vector3(1, 1, 1);
+  private acquisitionBlend = 1.0;
   private hasFirstPose = false;
+  private lostFramesCount = 0;
+  private readonly maxGraceFrames = 5;
+  private readonly scratchPts = Array.from({ length: 4 }, () => new THREE.Vector3());
+  private readonly scratchChest = new THREE.Vector3();
+  private readonly scratchHip = new THREE.Vector3();
+  private readonly scratchRight = new THREE.Vector3();
+  private readonly scratchTorsoUp = new THREE.Vector3();
+  private readonly scratchForward = new THREE.Vector3();
+  private readonly scratchUp = new THREE.Vector3();
+  private readonly scratchTargetPos = new THREE.Vector3();
+  private readonly scratchTargetScale = new THREE.Vector3();
+  private readonly scratchMat4 = new THREE.Matrix4();
+  private readonly scratchQuat = new THREE.Quaternion();
+  private readonly scratchEuler = new THREE.Euler(0, 0, 0, "YXZ");
 
   // Telemetry metrics
   private shoulderWidth = 0;
@@ -111,6 +130,8 @@ export class Body3DManager {
     });
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.setPixelRatio(1);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.setSize(canvas.width || 640, canvas.height || 480, false);
 
     this.setupLighting();
@@ -119,18 +140,21 @@ export class Body3DManager {
   }
 
   private setupLighting(): void {
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.6);
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b2f2a, 1.05);
+    this.scene.add(hemiLight);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
     this.scene.add(ambientLight);
 
     const dirLight1 = new THREE.DirectionalLight(0xffffff, 2.2);
     dirLight1.position.set(0, 150, 300);
     this.scene.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 1.2);
+    const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 1.15);
     dirLight2.position.set(-200, 80, 200);
     this.scene.add(dirLight2);
 
-    const dirLight3 = new THREE.DirectionalLight(0xfef08a, 1.0);
+    const dirLight3 = new THREE.DirectionalLight(0xfef08a, 0.95);
     dirLight3.position.set(200, -50, 200);
     this.scene.add(dirLight3);
   }
@@ -168,7 +192,13 @@ export class Body3DManager {
       return;
     }
 
-    const url = type === "wings" ? "/models/wings.glb" : "/models/military_armor_3d_model.glb";
+    const seq = ++this.loadSeq;
+    const config = AVAILABLE_3D_MODELS.find((model) => model.id === type);
+    if (!config) {
+      this.modelLoaded = false;
+      throw new Error(`No 3D model configuration found for body accessory '${type}'.`);
+    }
+    const url = resolveModelUrl(config.url);
     const loader = new GLTFLoader();
 
     return new Promise<void>((resolve, reject) => {
@@ -176,9 +206,25 @@ export class Body3DManager {
         url,
         (gltf) => {
           const rawScene = gltf.scene;
-          rawScene.updateMatrixWorld(true);
+          const rotGroup = new THREE.Group();
+          rotGroup.add(rawScene);
+          if (config.rotationOffset) {
+            const [rx, ry, rz] = config.rotationOffset;
+            rotGroup.rotation.set(
+              (rx * Math.PI) / 180,
+              (ry * Math.PI) / 180,
+              (rz * Math.PI) / 180
+            );
+          }
+          rotGroup.updateMatrixWorld(true);
 
-          const bbox = new THREE.Box3().setFromObject(rawScene);
+          const bbox = new THREE.Box3();
+          rotGroup.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh && child.visible) {
+              bbox.expandByObject(child);
+            }
+          });
+          if (bbox.isEmpty()) bbox.setFromObject(rotGroup);
           const size = new THREE.Vector3();
           bbox.getSize(size);
           const center = new THREE.Vector3();
@@ -190,8 +236,13 @@ export class Body3DManager {
           const pivotGroup = new THREE.Group();
           const normalizedGroup = new THREE.Group();
 
-          rawScene.position.set(-center.x, -center.y, -center.z);
-          normalizedGroup.add(rawScene);
+          const pivot = config.pivotOffset || [0, 0, 0];
+          rotGroup.position.set(
+            -(center.x + pivot[0] * size.x),
+            -(center.y + pivot[1] * size.y),
+            -(center.z + pivot[2] * size.z)
+          );
+          normalizedGroup.add(rotGroup);
           normalizedGroup.scale.set(normScale, normScale, normScale);
 
           rawScene.traverse((child) => {
@@ -207,6 +258,11 @@ export class Body3DManager {
           });
 
           pivotGroup.add(normalizedGroup);
+          if (seq !== this.loadSeq || this.activeAccessory !== type) {
+            disposeObject3DResources(pivotGroup);
+            resolve();
+            return;
+          }
           this.modelCache.set(type, pivotGroup);
 
           this.bodyRoot.clear();
@@ -216,6 +272,10 @@ export class Body3DManager {
         },
         undefined,
         (err) => {
+          if (seq !== this.loadSeq || this.activeAccessory !== type) {
+            resolve();
+            return;
+          }
           console.error(`[Body3DManager] Failed to load body accessory ${type}:`, err);
           this.modelLoaded = false;
           reject(err);
@@ -234,8 +294,16 @@ export class Body3DManager {
     }
 
     if (!landmarks || landmarks.length < 25 || this.activeAccessory === "none" || !this.modelLoaded) {
-      this.isTracking = false;
-      this.bodyRoot.visible = false;
+      this.lostFramesCount++;
+      if (this.lostFramesCount > this.maxGraceFrames || this.activeAccessory === "none" || !this.modelLoaded) {
+        this.isTracking = false;
+        this.hasFirstPose = false;
+        this.acquisitionBlend = 0.86;
+        this.bodyRoot.visible = false;
+      } else if (this.isTracking) {
+        const graceFactor = Math.max(0.88, 1 - this.lostFramesCount * 0.02);
+        this.bodyRoot.scale.copy(this.smoothedScale).multiplyScalar(graceFactor);
+      }
       return;
     }
 
@@ -250,83 +318,120 @@ export class Body3DManager {
       (lmLeftShoulder.visibility ?? 1) < minVis ||
       (lmRightShoulder.visibility ?? 1) < minVis
     ) {
-      this.isTracking = false;
-      this.bodyRoot.visible = false;
+      this.lostFramesCount++;
+      if (this.lostFramesCount > this.maxGraceFrames) {
+        this.isTracking = false;
+        this.hasFirstPose = false;
+        this.acquisitionBlend = 0.86;
+        this.bodyRoot.visible = false;
+      }
       return;
     }
 
+    const wasTracking = this.isTracking;
+    this.lostFramesCount = 0;
     this.isTracking = true;
     this.bodyRoot.visible = true;
+    if (!wasTracking) {
+      this.acquisitionBlend = 0.86;
+    } else {
+      this.acquisitionBlend = Math.min(1.0, this.acquisitionBlend + (1.0 - this.acquisitionBlend) * 0.3);
+    }
 
-    const toPx = (lm: PoseLandmark): THREE.Vector3 => {
+    const writePx = (out: THREE.Vector3, lm: PoseLandmark): THREE.Vector3 => {
       const zVal = lm.z ?? 0;
-      return new THREE.Vector3(
+      return out.set(
         (lm.x - 0.5) * canvasW,
         -(lm.y - 0.5) * canvasH,
         -zVal * canvasW
       );
     };
 
-    const pLeftShoulder = toPx(lmLeftShoulder);
-    const pRightShoulder = toPx(lmRightShoulder);
-    const pLeftHip = toPx(lmLeftHip);
-    const pRightHip = toPx(lmRightHip);
+    const pLeftShoulder = writePx(this.scratchPts[0], lmLeftShoulder);
+    const pRightShoulder = writePx(this.scratchPts[1], lmRightShoulder);
+    const pLeftHip = writePx(this.scratchPts[2], lmLeftHip);
+    const pRightHip = writePx(this.scratchPts[3], lmRightHip);
 
     // Anatomical body measurements
     this.shoulderWidth = pLeftShoulder.distanceTo(pRightShoulder);
-    const chestCenter = new THREE.Vector3().addVectors(pLeftShoulder, pRightShoulder).multiplyScalar(0.5);
-    const hipCenter = new THREE.Vector3().addVectors(pLeftHip, pRightHip).multiplyScalar(0.5);
+    const chestCenter = this.scratchChest.addVectors(pLeftShoulder, pRightShoulder).multiplyScalar(0.5);
+    const hipCenter = this.scratchHip.addVectors(pLeftHip, pRightHip).multiplyScalar(0.5);
     this.torsoHeight = chestCenter.distanceTo(hipCenter);
 
-    // 3D Body Orientation Basis
-    const shoulderRight = new THREE.Vector3().subVectors(pRightShoulder, pLeftShoulder).normalize();
-    const torsoUp = new THREE.Vector3().subVectors(chestCenter, hipCenter).normalize();
-    const forwardVec = new THREE.Vector3().crossVectors(shoulderRight, torsoUp).normalize();
-    const upVec = new THREE.Vector3().crossVectors(forwardVec, shoulderRight).normalize();
+    if (!Number.isFinite(this.shoulderWidth) || this.shoulderWidth < 12 || this.torsoHeight < 12) {
+      return;
+    }
 
-    const rotMatrix = new THREE.Matrix4().makeBasis(shoulderRight, upVec, forwardVec);
-    const targetQuat = new THREE.Quaternion().setFromRotationMatrix(rotMatrix);
+    // 3D Body Orientation Basis (Pose landmarks 11/12 are anatomical left/right; subject-left is viewer-right +X)
+    const shoulderRight = this.scratchRight.subVectors(pLeftShoulder, pRightShoulder).normalize();
+    const torsoUp = this.scratchTorsoUp.subVectors(chestCenter, hipCenter).normalize();
+    const forwardVec = this.scratchForward.crossVectors(shoulderRight, torsoUp);
+    if (forwardVec.lengthSq() < 1e-6) return;
+    forwardVec.normalize();
+    const upVec = this.scratchUp.crossVectors(forwardVec, shoulderRight).normalize();
 
-    const euler = new THREE.Euler().setFromQuaternion(targetQuat, "YXZ");
+    this.scratchMat4.makeBasis(shoulderRight, upVec, forwardVec);
+    const targetQuat = this.scratchQuat.setFromRotationMatrix(this.scratchMat4);
+
+    const euler = this.scratchEuler.setFromQuaternion(targetQuat, "YXZ");
     this.bodyPitch = Math.round((euler.x * 180) / Math.PI);
     this.bodyYaw = Math.round((euler.y * 180) / Math.PI);
     this.bodyRoll = Math.round((euler.z * 180) / Math.PI);
 
     // Position and scale
-    const targetPos = new THREE.Vector3().copy(chestCenter);
-    let targetWidth = this.shoulderWidth;
+    const targetPos = this.scratchTargetPos.copy(chestCenter);
+    const config = AVAILABLE_3D_MODELS.find((model) => model.id === this.activeAccessory);
+    if (!config) return;
+    const targetWidth = this.shoulderWidth * config.scaleMultiplier * this.userScaleMultiplier;
 
     if (this.activeAccessory === "wings") {
-      targetWidth = this.shoulderWidth * 2.8 * this.userScaleMultiplier;
-      // Position wings slightly behind upper spine
-      targetPos.add(forwardVec.clone().multiplyScalar(-this.shoulderWidth * 0.35));
-      targetPos.add(upVec.clone().multiplyScalar(this.shoulderWidth * 0.1));
-    } else if (this.activeAccessory === "military_armor") {
-      targetWidth = this.shoulderWidth * 1.35 * this.userScaleMultiplier;
-      targetPos.add(upVec.clone().multiplyScalar(-this.torsoHeight * 0.15));
-      targetPos.add(forwardVec.clone().multiplyScalar(this.shoulderWidth * 0.05));
+      // Subtle ambient breathing float for wings
+      const hoverY = Math.sin(performance.now() * 0.0024) * this.shoulderWidth * 0.035;
+      targetPos.addScaledVector(upVec, hoverY);
     }
 
-    targetPos.add(upVec.clone().multiplyScalar(this.userYOffset * this.torsoHeight));
-    targetPos.add(forwardVec.clone().multiplyScalar(this.userZOffset * this.shoulderWidth));
+    if (config.positionOffset) {
+      const [dx, dy, dz] = config.positionOffset;
+      targetPos
+        .addScaledVector(shoulderRight, dx * this.shoulderWidth)
+        .addScaledVector(upVec, dy * this.shoulderWidth)
+        .addScaledVector(forwardVec, dz * this.shoulderWidth);
+    }
 
-    const targetScale = new THREE.Vector3(targetWidth, targetWidth, targetWidth);
+    targetPos
+      .addScaledVector(upVec, this.userYOffset * this.torsoHeight)
+      .addScaledVector(forwardVec, this.userZOffset * this.shoulderWidth);
 
-    // Smoothing
+    // Perspective foreshortening compensation keeps torso anchoring aligned across aspect ratios
+    const camDist = this.camera.position.z || 1000;
+    const clampedZ = Math.max(-camDist * 0.4, Math.min(targetPos.z, camDist * 0.4));
+    const perspFactor = (camDist - clampedZ) / camDist;
+    targetPos.x *= perspFactor;
+    targetPos.y *= perspFactor;
+    targetPos.z = clampedZ;
+
+    const scaledWidth = targetWidth * perspFactor;
+    const targetScale = this.scratchTargetScale.set(scaledWidth, scaledWidth, scaledWidth);
+
+    // Speed-adaptive smoothing
     if (!this.hasFirstPose) {
       this.smoothedPos.copy(targetPos);
       this.smoothedQuat.copy(targetQuat);
       this.smoothedScale.copy(targetScale);
       this.hasFirstPose = true;
     } else {
-      this.smoothedPos.lerp(targetPos, 0.40);
-      this.smoothedQuat.slerp(targetQuat, 0.35);
-      this.smoothedScale.lerp(targetScale, 0.35);
+      const posDelta = this.smoothedPos.distanceTo(targetPos);
+      const rotDelta = this.smoothedQuat.angleTo(targetQuat);
+      const scaleDelta = Math.abs(this.smoothedScale.x - targetScale.x);
+
+      this.smoothedPos.lerp(targetPos, computeAdaptiveAlpha(posDelta, 0.24, 0.68, Math.max(16, this.shoulderWidth * 0.18)));
+      this.smoothedQuat.slerp(targetQuat, computeAdaptiveAlpha(rotDelta, 0.22, 0.62, 0.25));
+      this.smoothedScale.lerp(targetScale, computeAdaptiveAlpha(scaleDelta, 0.20, 0.58, Math.max(12, this.shoulderWidth * 0.15)));
     }
 
     this.bodyRoot.position.copy(this.smoothedPos);
     this.bodyRoot.quaternion.copy(this.smoothedQuat);
-    this.bodyRoot.scale.copy(this.smoothedScale);
+    this.bodyRoot.scale.copy(this.smoothedScale).multiplyScalar(this.acquisitionBlend);
   }
 
   public render(): void {
@@ -369,6 +474,12 @@ export class Body3DManager {
 
   public destroy(): void {
     this.modelLoaded = false;
+    this.isTracking = false;
+    this.hasFirstPose = false;
+    this.bodyRoot.clear();
+    for (const group of this.modelCache.values()) {
+      disposeObject3DResources(group);
+    }
     this.modelCache.clear();
     this.renderer.dispose();
   }

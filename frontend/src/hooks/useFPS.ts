@@ -6,17 +6,22 @@ export interface UseFPSReturn {
   reset: () => void;
 }
 
+const FPS_UI_EMIT_INTERVAL_MS = 250;
+
 /**
- * Computes a sliding-window moving-average FPS matching the Phase 2
- * backend MovingAverageFPS utility.
+ * Computes a sliding-window moving-average FPS driven by the active
+ * render/inference loop, throttling React state updates to avoid
+ * per-frame full-tree re-renders.
  */
 export function useFPS(windowSize: number = 30): UseFPSReturn {
   const [fps, setFps] = useState<number>(0);
   const deltasRef = useRef<number[]>([]);
   const lastTimeRef = useRef<number | null>(null);
+  const lastEmitMsRef = useRef<number>(0);
 
   const tick = useCallback(() => {
-    const now = performance.now() / 1000;
+    const nowMs = performance.now();
+    const now = nowMs / 1000;
     if (lastTimeRef.current !== null) {
       const delta = now - lastTimeRef.current;
       if (delta > 0.000001) {
@@ -24,9 +29,12 @@ export function useFPS(windowSize: number = 30): UseFPSReturn {
         if (deltasRef.current.length > windowSize) {
           deltasRef.current.shift();
         }
-        const avgDelta =
-          deltasRef.current.reduce((sum, d) => sum + d, 0) / deltasRef.current.length;
-        setFps(avgDelta > 0 ? 1 / avgDelta : 0);
+        if (nowMs - lastEmitMsRef.current >= FPS_UI_EMIT_INTERVAL_MS) {
+          lastEmitMsRef.current = nowMs;
+          const avgDelta =
+            deltasRef.current.reduce((sum, d) => sum + d, 0) / deltasRef.current.length;
+          setFps(avgDelta > 0 ? 1 / avgDelta : 0);
+        }
       }
     }
     lastTimeRef.current = now;
@@ -35,6 +43,7 @@ export function useFPS(windowSize: number = 30): UseFPSReturn {
   const reset = useCallback(() => {
     deltasRef.current = [];
     lastTimeRef.current = null;
+    lastEmitMsRef.current = 0;
     setFps(0);
   }, []);
 

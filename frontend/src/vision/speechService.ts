@@ -22,6 +22,7 @@ export class SpeechService {
   private speakTimer: number | null = null;
   private watchdogTimer: number | null = null;
   private speakSeq = 0;
+  private pendingBackendTTS = false;
 
   private speakingListeners: ((speaking: boolean) => void)[] = [];
   private voicesChangedListeners: ((voices: SpeechSynthesisVoice[]) => void)[] = [];
@@ -35,8 +36,25 @@ export class SpeechService {
 
   private lastDispatchedText: string = "";
   private lastDispatchedTime: number = 0;
+  private lastSpokenText: string = "";
+  private lastSpokenTime: number = 0;
   private keepaliveTimer: number | null = null;
   private audioUnlocked = false;
+
+  /**
+   * Produces a concise spoken summary while keeping full text readable in the chat panel.
+   */
+  public toSpokenSummary(text: string, maxChars: number = 160): string {
+    const cleaned = text.replace(/\s+/g, " ").trim();
+    if (cleaned.length <= maxChars) return cleaned;
+    const clipped = cleaned.slice(0, maxChars);
+    const lastPeriod = Math.max(clipped.lastIndexOf(". "), clipped.lastIndexOf("! "), clipped.lastIndexOf("? "));
+    if (lastPeriod >= Math.floor(maxChars * 0.45)) {
+      return clipped.slice(0, lastPeriod + 1).trim();
+    }
+    const lastSpace = clipped.lastIndexOf(" ");
+    return `${(lastSpace > 40 ? clipped.slice(0, lastSpace) : clipped).trim()}…`;
+  }
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -57,7 +75,7 @@ export class SpeechService {
         this.recognition.continuous = false;
         this.recognition.interimResults = true;
         this.recognition.lang = "en-US";
-        this.recognition.maxAlternatives = 1;
+        this.recognition.maxAlternatives = 3;
       }
 
       if ("speechSynthesis" in window) {
@@ -209,15 +227,33 @@ export class SpeechService {
 
       for (let i = event.resultIndex; i < event.results.length; ++i) {
         const item = event.results[i];
+        // Pick the highest-confidence alternative returned by Web Speech
+        let best = item[0];
+        for (let j = 1; j < item.length; j++) {
+          if ((item[j].confidence ?? 0) > (best.confidence ?? 0)) {
+            best = item[j];
+          }
+        }
         if (item.isFinal) {
-          finalTranscript += item[0].transcript;
+          finalTranscript += best.transcript;
         } else {
-          interimTranscript += item[0].transcript;
+          interimTranscript += best.transcript;
         }
       }
 
+      const normalizeTranscript = (raw: string): string =>
+        raw
+          .trim()
+          .replace(/\bknee\s*on\s+skeleton\b/gi, "neon skeleton")
+          .replace(/\bneon\s+skel\w*\b/gi, "neon skeleton")
+          .replace(/\bmotion\s+cents\b/gi, "motion sense")
+          .replace(/\b(?:hair|ear)\s+draw(?:ing)?\b/gi, "air drawing")
+          .replace(/\bopen\s+cam\s*era\b/gi, "open camera")
+          .replace(/\bblur\s+back\s*ground\b/gi, "blur background")
+          .replace(/\bjar\s*vis\b/gi, "jarvis");
+
       if (finalTranscript.trim()) {
-        const cleaned = finalTranscript.trim();
+        const cleaned = normalizeTranscript(finalTranscript);
         const now = Date.now();
         if (cleaned === this.lastDispatchedText && now - this.lastDispatchedTime < 1500) {
           return;
@@ -300,10 +336,15 @@ export class SpeechService {
     onEnd?: () => void,
     onError?: (err: string) => void
   ): Promise<void> {
+    this.pendingBackendTTS = true;
     try {
       const res = await synthesizeJarvisVoice(text, this.rate);
       if (seq !== this.speakSeq || !res.audio_base64) {
-        if (seq === this.speakSeq) onEnd?.();
+        if (seq === this.speakSeq) {
+          this.pendingBackendTTS = false;
+          onError?.("Backend TTS returned empty audio");
+          onEnd?.();
+        }
         return;
       }
 
@@ -326,6 +367,9 @@ export class SpeechService {
       this.currentAudioUrl = url;
 
       const finish = () => {
+        if (seq === this.speakSeq) {
+          this.pendingBackendTTS = false;
+        }
         if (this.currentAudio === audio) {
           this.currentAudio = null;
         }
@@ -338,6 +382,9 @@ export class SpeechService {
       };
 
       audio.onplay = () => {
+        if (seq === this.speakSeq) {
+          this.pendingBackendTTS = false;
+        }
         this.notifySpeaking(true);
         onStart?.();
       };
@@ -350,6 +397,7 @@ export class SpeechService {
       await audio.play();
     } catch (err: any) {
       if (seq === this.speakSeq) {
+        this.pendingBackendTTS = false;
         this.notifySpeaking(false);
         onError?.(err?.message || "TTS fallback failed");
         onEnd?.();
@@ -364,12 +412,30 @@ export class SpeechService {
     text: string,
     onStart?: () => void,
     onEnd?: () => void,
-    onError?: (err: string) => void
+    onError?: (err: string) => void,
+    options?: { force?: boolean; concise?: boolean }
   ): boolean {
-    if (!text.trim()) {
+    const normalized = text.replace(/\s+/g, " ").trim();
+    if (!normalized) {
       onEnd?.();
       return false;
     }
+
+    const useConcise = options?.concise !== false;
+    const spokenText = useConcise ? this.toSpokenSummary(normalized) : normalized;
+    const now = Date.now();
+    // Prevent rapid duplicate spoken playback of identical responses
+    if (
+      !options?.force &&
+      spokenText === this.lastSpokenText &&
+      now - this.lastSpokenTime < 1200 &&
+      this.isSpeaking()
+    ) {
+      onEnd?.();
+      return false;
+    }
+    this.lastSpokenText = spokenText;
+    this.lastSpokenTime = now;
 
     this.stopListening();
     const hadActiveSynth = Boolean(this.synth && (this.currentUtterance !== null || this.synth.speaking || this.synth.pending));
@@ -377,8 +443,18 @@ export class SpeechService {
 
     const seq = ++this.speakSeq;
 
+    // Prefer realistic backend ElevenLabs British male voice (falls back automatically to native browser voice)
+    if (!this.selectedVoiceURI && typeof window !== "undefined") {
+      void this.playBackendTTS(spokenText, seq, onStart, onEnd, (err) => {
+        if (seq !== this.speakSeq || !this.synth) return;
+        console.warn("[SpeechService] Backend TTS unavailable, falling back to browser voice:", err);
+        launchNative();
+      });
+      return true;
+    }
+
     if (!this.synth) {
-      void this.playBackendTTS(text, seq, onStart, onEnd, onError);
+      void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
       return true;
     }
 
@@ -387,7 +463,7 @@ export class SpeechService {
 
     // If no local browser voice is available at all, use backend Windows SAPI directly for crisp audio
     if (voices.length > 0 && pickedVoice && !pickedVoice.localService && !this.selectedVoiceURI) {
-      void this.playBackendTTS(text, seq, onStart, onEnd, onError);
+      void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
       return true;
     }
 
@@ -402,7 +478,7 @@ export class SpeechService {
         // Ignore
       }
 
-      const utterance = new SpeechSynthesisUtterance(text);
+      const utterance = new SpeechSynthesisUtterance(spokenText);
       utterance.lang = "en-US";
       utterance.rate = this.rate;
       utterance.pitch = this.pitch;
@@ -423,7 +499,7 @@ export class SpeechService {
             // Ignore
           }
           this.currentUtterance = null;
-          void this.playBackendTTS(text, seq, onStart, onEnd, onError);
+          void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
         }
       }, 750);
 
@@ -494,10 +570,15 @@ export class SpeechService {
 
   public isSpeaking(): boolean {
     return (
+      this.pendingBackendTTS ||
       this.currentAudio !== null ||
       this.currentUtterance !== null ||
       (this.synth !== null && this.synth.speaking)
     );
+  }
+
+  public isPendingSpeech(): boolean {
+    return this.pendingBackendTTS;
   }
 
   public addSpeakingListener(listener: (speaking: boolean) => void): () => void {
@@ -519,6 +600,7 @@ export class SpeechService {
 
   public stopSpeaking(): void {
     this.speakSeq++;
+    this.pendingBackendTTS = false;
     if (this.speakTimer) {
       clearTimeout(this.speakTimer);
       this.speakTimer = null;
