@@ -396,6 +396,21 @@ export function resolveApiBaseUrl(): string {
 const API_BASE_URL = resolveApiBaseUrl();
 const SESSION_STORAGE_KEY = "smart_vision_session_id";
 let fallbackSessionId: string | null = null;
+let backendAvailable = true;
+
+/**
+ * Tracks whether a FastAPI backend is reachable for this runtime session.
+ * Defaults to `true` (preserving unit-test & remote-API behavior); `App.tsx` sets
+ * `false` when `/health` is unavailable (e.g. standalone Vercel deployment) so all
+ * vision, OCR, tracking, TTS, and JARVIS commands switch to browser-native engines.
+ */
+export function setBackendAvailable(available: boolean): void {
+  backendAvailable = available;
+}
+
+export function isBackendAvailable(): boolean {
+  return backendAvailable;
+}
 
 export function getOrCreateSessionId(): string {
   const createId = (): string =>

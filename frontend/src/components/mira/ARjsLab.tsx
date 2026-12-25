@@ -3,8 +3,20 @@
 // - One-click Location AR compass HUD toggle + Waypoint anchor drop
 // - Printable Hiro marker preview & local pattern download links
 import { useCallback, useEffect, useState } from "react";
-import { ARjsStatusResponse, fetchARjsStatus } from "../../api/client";
+import { ARjsStatusResponse, fetchARjsStatus, isBackendAvailable } from "../../api/client";
 import { ARJS_LOCAL_ASSETS } from "../../vision/arjsEngine";
+import { getBrowserARjsStatus } from "../../vision/browserVisionEngine";
+
+const HIRO_MARKER_FALLBACK_SVG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+      '<rect width="100" height="100" fill="#fff"/>' +
+      '<rect x="12" y="12" width="76" height="76" fill="#000"/>' +
+      '<rect x="26" y="26" width="48" height="48" fill="#fff"/>' +
+      '<text x="50" y="57" font-family="monospace" font-weight="bold" font-size="18" text-anchor="middle" fill="#000">HIRO</text>' +
+      "</svg>"
+  );
 
 interface ARjsLabProps {
   locationArEnabled: boolean;
@@ -23,10 +35,14 @@ export function ARjsLab({
   const [showMarker, setShowMarker] = useState(false);
 
   const loadStatus = useCallback(async () => {
+    if (!isBackendAvailable()) {
+      setStatus(getBrowserARjsStatus());
+      return;
+    }
     try {
       setStatus(await fetchARjsStatus());
     } catch {
-      setStatus(null);
+      setStatus(getBrowserARjsStatus());
     }
   }, []);
 
@@ -103,6 +119,12 @@ export function ARjsLab({
           <img
             src={ARJS_LOCAL_ASSETS.hiroImage}
             alt="AR.js Hiro Marker"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (img.src !== HIRO_MARKER_FALLBACK_SVG) {
+                img.src = HIRO_MARKER_FALLBACK_SVG;
+              }
+            }}
             style={{ width: 68, height: 68, borderRadius: 6, background: "#fff", padding: 3 }}
           />
           <small style={{ color: "#cbd5e1", fontSize: 11, lineHeight: 1.4 }}>

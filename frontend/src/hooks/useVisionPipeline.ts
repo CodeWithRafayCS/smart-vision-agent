@@ -5,12 +5,18 @@ import {
   DetectedObjectItem,
   detectObjectsInFrame,
   extractTextFromFrame,
+  isBackendAvailable,
   ObjectInventorySummary,
   OCRResponse,
   SceneEventItem,
   TrackedObjectSummary,
   VisualMemorySnapshotResponse,
 } from "../api/client";
+import {
+  browserClearVisualMemory,
+  browserDetectObjects,
+  browserExtractText,
+} from "../vision/browserVisionEngine";
 import { DashboardMode } from "../components/ModeTabs";
 import {
   ClientOverlaySmoother,
@@ -280,6 +286,8 @@ export function useVisionPipeline({
 
   const clearVisualMemory = useCallback(async () => {
     resetTrackingState();
+    browserClearVisualMemory();
+    if (!isBackendAvailable()) return;
     try {
       await clearVisualMemoryRequest();
     } catch {
@@ -381,7 +389,9 @@ export function useVisionPipeline({
       activeController = controller;
 
       try {
-        const res = await extractTextFromFrame(b64, "en-US", controller.signal);
+        const res = isBackendAvailable()
+          ? await extractTextFromFrame(b64, "en-US", controller.signal)
+          : await browserExtractText(b64);
         if (cancelled) return;
         const outcomeSig = `${res.status}|${res.text}|${res.error ?? ""}`;
         if (outcomeSig !== lastOcrOutcomeRef.current) {
@@ -928,7 +938,10 @@ export function useVisionPipeline({
                   pollState.inFlight = true;
                   const controller = new AbortController();
                   detectController = controller;
-                  detectObjectsInFrame(base64, 0.28, trackingEnabledRef.current, controller.signal)
+                  const detectPromise = isBackendAvailable()
+                    ? detectObjectsInFrame(base64, 0.28, trackingEnabledRef.current, controller.signal)
+                    : browserDetectObjects(base64, 0.28, trackingEnabledRef.current);
+                  detectPromise
                     .then((res) => {
                       if (
                         cancelled ||

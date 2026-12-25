@@ -11,6 +11,8 @@ import {
   PoseLandmarker,
   ImageSegmenter,
   FaceDetector,
+  ObjectDetector,
+  ImageClassifier,
 } from "@mediapipe/tasks-vision";
 
 const WASM_LOCAL_URL = "/wasm";
@@ -35,6 +37,14 @@ const SEGMENTER_MODEL_REMOTE =
 const FACE_DETECT_LOCAL = "/models/mediapipe/face_detector/blaze_face_short_range.tflite";
 const FACE_DETECT_REMOTE =
   "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite";
+
+const OBJECT_DETECT_LOCAL = "/models/mediapipe/object_detector/efficientdet_lite0.tflite";
+const OBJECT_DETECT_REMOTE =
+  "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite";
+
+const IMAGE_CLASSIFY_LOCAL = "/models/mediapipe/image_classifier/efficientnet_lite0.tflite";
+const IMAGE_CLASSIFY_REMOTE =
+  "https://storage.googleapis.com/mediapipe-models/image_classifier/efficientnet_lite0/int8/latest/efficientnet_lite0.tflite";
 
 class MediaPipeVisionManager {
   private lastGestureTimestampMs = 0;
@@ -81,6 +91,21 @@ class MediaPipeVisionManager {
 
   private faceDetector: FaceDetector | null = null;
   private faceDetectorLoadPromise: Promise<FaceDetector | null> | null = null;
+
+  private imageFaceDetector: FaceDetector | null = null;
+  private imageFaceDetectorLoadPromise: Promise<FaceDetector | null> | null = null;
+
+  private objectDetector: ObjectDetector | null = null;
+  private objectDetectorLoadPromise: Promise<ObjectDetector | null> | null = null;
+
+  private imageClassifier: ImageClassifier | null = null;
+  private imageClassifierLoadPromise: Promise<ImageClassifier | null> | null = null;
+
+  private imagePoseLandmarker: PoseLandmarker | null = null;
+  private imagePoseLoadPromise: Promise<PoseLandmarker | null> | null = null;
+
+  private imageSegmenterSnapshot: ImageSegmenter | null = null;
+  private imageSegmenterSnapshotLoadPromise: Promise<ImageSegmenter | null> | null = null;
 
   private async ensureWasm(): Promise<any> {
     if (this.visionWasm) return this.visionWasm;
@@ -267,6 +292,140 @@ class MediaPipeVisionManager {
     }
   }
 
+  public async getImageFaceDetector(): Promise<FaceDetector | null> {
+    if (this.imageFaceDetector) return this.imageFaceDetector;
+    if (this.imageFaceDetectorLoadPromise) return this.imageFaceDetectorLoadPromise;
+
+    this.imageFaceDetectorLoadPromise = this.createWithFallback(
+      "FaceDetector(IMAGE)",
+      FACE_DETECT_LOCAL,
+      FACE_DETECT_REMOTE,
+      (wasm, modelAssetPath) =>
+        FaceDetector.createFromOptions(wasm, {
+          baseOptions: { modelAssetPath },
+          runningMode: "IMAGE",
+          minDetectionConfidence: 0.4,
+        })
+    ).then((instance) => {
+      this.imageFaceDetector = instance;
+      return instance;
+    });
+
+    try {
+      return await this.imageFaceDetectorLoadPromise;
+    } finally {
+      this.imageFaceDetectorLoadPromise = null;
+    }
+  }
+
+  public async getObjectDetector(minScore: number = 0.28): Promise<ObjectDetector | null> {
+    if (this.objectDetector) return this.objectDetector;
+    if (this.objectDetectorLoadPromise) return this.objectDetectorLoadPromise;
+
+    this.objectDetectorLoadPromise = this.createWithFallback(
+      "ObjectDetector",
+      OBJECT_DETECT_LOCAL,
+      OBJECT_DETECT_REMOTE,
+      (wasm, modelAssetPath) =>
+        ObjectDetector.createFromOptions(wasm, {
+          baseOptions: { modelAssetPath },
+          runningMode: "IMAGE",
+          scoreThreshold: minScore,
+          maxResults: 12,
+        })
+    ).then((instance) => {
+      this.objectDetector = instance;
+      return instance;
+    });
+
+    try {
+      return await this.objectDetectorLoadPromise;
+    } finally {
+      this.objectDetectorLoadPromise = null;
+    }
+  }
+
+  public async getImageClassifier(maxResults: number = 5): Promise<ImageClassifier | null> {
+    if (this.imageClassifier) return this.imageClassifier;
+    if (this.imageClassifierLoadPromise) return this.imageClassifierLoadPromise;
+
+    this.imageClassifierLoadPromise = this.createWithFallback(
+      "ImageClassifier",
+      IMAGE_CLASSIFY_LOCAL,
+      IMAGE_CLASSIFY_REMOTE,
+      (wasm, modelAssetPath) =>
+        ImageClassifier.createFromOptions(wasm, {
+          baseOptions: { modelAssetPath },
+          runningMode: "IMAGE",
+          maxResults,
+        })
+    ).then((instance) => {
+      this.imageClassifier = instance;
+      return instance;
+    });
+
+    try {
+      return await this.imageClassifierLoadPromise;
+    } finally {
+      this.imageClassifierLoadPromise = null;
+    }
+  }
+
+  public async getImagePoseLandmarker(): Promise<PoseLandmarker | null> {
+    if (this.imagePoseLandmarker) return this.imagePoseLandmarker;
+    if (this.imagePoseLoadPromise) return this.imagePoseLoadPromise;
+
+    this.imagePoseLoadPromise = this.createWithFallback(
+      "PoseLandmarker(IMAGE)",
+      POSE_TASK_LOCAL,
+      POSE_TASK_REMOTE,
+      (wasm, modelAssetPath) =>
+        PoseLandmarker.createFromOptions(wasm, {
+          baseOptions: { modelAssetPath },
+          runningMode: "IMAGE",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
+        })
+    ).then((instance) => {
+      this.imagePoseLandmarker = instance;
+      return instance;
+    });
+
+    try {
+      return await this.imagePoseLoadPromise;
+    } finally {
+      this.imagePoseLoadPromise = null;
+    }
+  }
+
+  public async getImageSegmenterSnapshot(): Promise<ImageSegmenter | null> {
+    if (this.imageSegmenterSnapshot) return this.imageSegmenterSnapshot;
+    if (this.imageSegmenterSnapshotLoadPromise) return this.imageSegmenterSnapshotLoadPromise;
+
+    this.imageSegmenterSnapshotLoadPromise = this.createWithFallback(
+      "ImageSegmenter(IMAGE)",
+      SEGMENTER_MODEL_LOCAL,
+      SEGMENTER_MODEL_REMOTE,
+      (wasm, modelAssetPath) =>
+        ImageSegmenter.createFromOptions(wasm, {
+          baseOptions: { modelAssetPath },
+          runningMode: "IMAGE",
+          outputCategoryMask: true,
+          outputConfidenceMasks: false,
+        })
+    ).then((instance) => {
+      this.imageSegmenterSnapshot = instance;
+      return instance;
+    });
+
+    try {
+      return await this.imageSegmenterSnapshotLoadPromise;
+    } finally {
+      this.imageSegmenterSnapshotLoadPromise = null;
+    }
+  }
+
   public close(): void {
     if (this.gestureRecognizer) {
       this.gestureRecognizer.close();
@@ -287,6 +446,26 @@ class MediaPipeVisionManager {
     if (this.faceDetector) {
       this.faceDetector.close();
       this.faceDetector = null;
+    }
+    if (this.imageFaceDetector) {
+      this.imageFaceDetector.close();
+      this.imageFaceDetector = null;
+    }
+    if (this.objectDetector) {
+      this.objectDetector.close();
+      this.objectDetector = null;
+    }
+    if (this.imageClassifier) {
+      this.imageClassifier.close();
+      this.imageClassifier = null;
+    }
+    if (this.imagePoseLandmarker) {
+      this.imagePoseLandmarker.close();
+      this.imagePoseLandmarker = null;
+    }
+    if (this.imageSegmenterSnapshot) {
+      this.imageSegmenterSnapshot.close();
+      this.imageSegmenterSnapshot = null;
     }
   }
 }

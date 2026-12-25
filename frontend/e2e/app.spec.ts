@@ -510,4 +510,81 @@ test.describe("Smart Vision Agent MIRA-HUD E2E Workflows", () => {
     expect(stoppedCount).toBeGreaterThanOrEqual(1);
     expect(errors).toEqual([]);
   });
+
+  test("standalone Vercel frontend mode works with zero backend (404 APIs, zero 3D GLB errors, local JARVIS & Studio)", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+
+    await installMediaMock(page, "allow");
+    // Install mock Web Speech SpeechRecognition + microphone stream to test voice-first JARVIS with zero backend
+    await page.addInitScript(() => {
+      const origGUM = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async (constraints) => {
+        if (constraints && typeof constraints === "object" && "audio" in constraints && constraints.audio && !constraints.video) {
+          const ctx = new AudioContext();
+          const dest = ctx.createMediaStreamDestination();
+          return dest.stream;
+        }
+        return origGUM(constraints);
+      };
+
+      (window as unknown as Record<string, unknown>).SpeechRecognition = class {
+        continuous = false;
+        interimResults = true;
+        lang = "en-US";
+        maxAlternatives = 3;
+        onstart: (() => void) | null = null;
+        onresult: ((e: unknown) => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((e: unknown) => void) | null = null;
+        start() {
+          this.onstart?.();
+          setTimeout(() => {
+            this.onresult?.({
+              resultIndex: 0,
+              results: [
+                Object.assign([{ transcript: "open camera and put on cowboy hat", confidence: 0.98 }], {
+                  isFinal: true,
+                }),
+              ],
+            });
+          }, 80);
+        }
+        stop() {
+          this.onend?.();
+        }
+      };
+    });
+
+    // Simulate static Vercel deployment where all backend API endpoints return 404
+    await page.route("**/health", (route) => route.fulfill({ status: 404, body: "Not Found" }));
+    await page.route("**/agent/**", (route) => route.fulfill({ status: 404, body: "Not Found" }));
+    await page.route("**/vision/**", (route) => route.fulfill({ status: 404, body: "Not Found" }));
+    await page.route("**/detect/**", (route) => route.fulfill({ status: 404, body: "Not Found" }));
+
+    await page.goto("/");
+
+    // HUD reports ONLINE via Browser Standalone Engine with zero error alert banners
+    await expect(page.getByText("ONLINE", { exact: true })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    // Tap center Orb to speak "open camera and put on cowboy hat" -> executes locally without backend!
+    await page.getByRole("button", { name: /Start hands-free voice listening/i }).click();
+    await expect(page.getByText("CAM LIVE", { exact: true })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+
+    // Open Vision / AR drawer -> Creative Studio & Mystic VFX work cleanly with zero backend
+    await page.getByRole("button", { name: /^Vision \/ AR$/i }).click();
+    await page.getByRole("button", { name: /^Air Strings$/i }).click();
+    await expect(page.getByRole("button", { name: "● Air Strings" })).toHaveClass(/active/);
+    await expect(page.getByRole("button", { name: "Exit Air Strings" })).toBeVisible();
+    await page.getByRole("button", { name: /Mystic VFX/i }).click();
+    await expect(page.getByRole("button", { name: /^Close Camera$/i })).toBeVisible();
+
+    await page.getByRole("button", { name: /^Close Camera$/i }).click();
+    await expect(page.getByText("CAM STANDBY", { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });

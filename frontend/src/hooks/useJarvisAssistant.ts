@@ -6,6 +6,7 @@ import {
   DetectedObjectItem,
   DocumentIntelligenceResult,
   extractTextFromFrame,
+  isBackendAvailable,
   ObjectIntelligenceItem,
   ObjectInventorySummary,
   OCRWordBlock,
@@ -16,6 +17,12 @@ import {
   sendJarvisCommand,
   VisualMemorySnapshotResponse,
 } from "../api/client";
+import {
+  browserAnalyzeScene,
+  browserDescribeVisual,
+  browserExtractText,
+} from "../vision/browserVisionEngine";
+import { resolveLocalJarvisCommand } from "../vision/localJarvisBrain";
 import { ChatMessageItem } from "../components/JarvisPanel";
 import { DashboardMode } from "../components/ModeTabs";
 import { Body3DManager } from "../vision/body3DManager";
@@ -318,7 +325,9 @@ export function useJarvisAssistant({
           return msg;
         }
 
-        const desc = await describeVisualFrame(base64, promptText);
+        const desc = isBackendAvailable()
+          ? await describeVisualFrame(base64, promptText)
+          : await browserDescribeVisual(base64, promptText);
         const dets = desc.detections ?? [];
         setDetections(dets);
         setVisualInsight({
@@ -408,7 +417,9 @@ export function useJarvisAssistant({
           return msg;
         }
 
-        const ocr = await extractTextFromFrame(base64);
+        const ocr = isBackendAvailable()
+          ? await extractTextFromFrame(base64)
+          : await browserExtractText(base64);
         const docInfo = ocr.document;
         let reply: string;
         if (ocr.status === "ok" && ocr.text) {
@@ -521,7 +532,9 @@ export function useJarvisAssistant({
           return msg;
         }
 
-        const sceneRes = await analyzeSceneFrame(base64, promptText, true);
+        const sceneRes = isBackendAvailable()
+          ? await analyzeSceneFrame(base64, promptText, true)
+          : await browserAnalyzeScene(base64, promptText, true);
         const dets = sceneRes.detections ?? [];
         setDetections(dets);
 
@@ -1040,15 +1053,23 @@ export function useJarvisAssistant({
       setChatMessages((prev) => [...prev, userMsg]);
 
       try {
-        const res = await sendJarvisCommand(
-          text,
-          activeFilterRef.current,
-          glassesScaleRef.current,
-          currentModeRef.current,
-          glassesStyleRef.current,
-          reasoningModeRef.current,
-          cloudConsentRef.current
-        );
+        const res = isBackendAvailable()
+          ? await sendJarvisCommand(
+              text,
+              activeFilterRef.current,
+              glassesScaleRef.current,
+              currentModeRef.current,
+              glassesStyleRef.current,
+              reasoningModeRef.current,
+              cloudConsentRef.current
+            )
+          : resolveLocalJarvisCommand(
+              text,
+              activeFilterRef.current,
+              glassesScaleRef.current,
+              currentModeRef.current,
+              glassesStyleRef.current
+            );
         if (reqSeq !== activeRequestSeqRef.current) return;
 
         const respCtx = res.context ?? {};
@@ -1111,8 +1132,26 @@ export function useJarvisAssistant({
         }
 
         return res.speech;
-      } catch {
+      } catch (err) {
         if (reqSeq !== activeRequestSeqRef.current) return;
+        const msg = err instanceof Error ? err.message : "";
+        if (msg.includes("HTTP 404")) {
+          const localRes = resolveLocalJarvisCommand(
+            text,
+            activeFilterRef.current,
+            glassesScaleRef.current,
+            currentModeRef.current,
+            glassesStyleRef.current
+          );
+          const localQueue = (localRes.actions ?? []).filter((a) => ALLOWED_JARVIS_TOOLS.has(a.tool));
+          for (const act of localQueue) {
+            await executeSingleTool(act, text);
+          }
+          if (localQueue.length === 0 || !localQueue.some((a) => a.tool === "extract_text" || a.tool === "describe_scene" || a.tool === "identify_object")) {
+            speakAndDisplay(localRes.speech, localRes.action ?? null);
+          }
+          return localRes.speech;
+        }
         speakAndDisplay(
           "I am having trouble connecting to the neural backend. Please ensure FastAPI is running on port 8000.",
           null

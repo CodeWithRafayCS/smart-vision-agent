@@ -2,11 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchUltralyticsStatus,
+  isBackendAvailable,
   UltralyticsClassifyResponse,
   UltralyticsPoseResponse,
   UltralyticsSegmentResponse,
   UltralyticsStatusResponse,
 } from "../../api/client";
+import { getBrowserUltralyticsStatus } from "../../vision/browserVisionEngine";
 
 export type YoloTask = "segment" | "pose" | "classify";
 export type YoloLiveMode = "off" | "segment" | "pose";
@@ -40,11 +42,15 @@ export function UltralyticsLab({
   const [showModels, setShowModels] = useState(false);
 
   const loadStatus = useCallback(async () => {
+    if (!isBackendAvailable()) {
+      setStatus(getBrowserUltralyticsStatus());
+      return;
+    }
     try {
       const res = await fetchUltralyticsStatus();
       setStatus(res);
     } catch {
-      setStatus(null);
+      setStatus(getBrowserUltralyticsStatus());
     }
   }, []);
 

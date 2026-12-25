@@ -208,6 +208,11 @@ function localVisionAssetsPlugin(): Plugin {
 // Keep Vite pinned to port 5173 so it matches the backend ALLOWED_ORIGINS CORS policy
 export default defineConfig({
   plugins: [react(), localVisionAssetsPlugin()],
+  define: {
+    __OPTIONAL_3D_MODELS_HOSTED__: JSON.stringify(
+      INCLUDE_OPTIONAL_3D_ASSETS || Boolean(process.env.VITE_MODELS_BASE_URL?.trim())
+    ),
+  },
   build: {
     // Avoid blindly copying ~419 MB of duplicate/optional assets from frontend/public/models/.
     // Required runtime assets (filters, WASM, MediaPipe models, AR.js markers) are copied explicitly from manifest.json.

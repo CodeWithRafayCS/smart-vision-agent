@@ -2,9 +2,11 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchMediaPipeStatus,
+  isBackendAvailable,
   MediaPipeFaceDetectResponse,
   MediaPipeStatusResponse,
 } from "../../api/client";
+import { getBrowserMediaPipeStatus } from "../../vision/browserVisionEngine";
 
 export type SelfieBgMode = "off" | "blur" | "violet";
 
@@ -33,10 +35,14 @@ export function MediaPipeLab({
   const [showModels, setShowModels] = useState(false);
 
   const loadStatus = useCallback(async () => {
+    if (!isBackendAvailable()) {
+      setStatus(getBrowserMediaPipeStatus());
+      return;
+    }
     try {
       setStatus(await fetchMediaPipeStatus());
     } catch {
-      setStatus(null);
+      setStatus(getBrowserMediaPipeStatus());
     }
   }, []);
 

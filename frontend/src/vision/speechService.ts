@@ -4,7 +4,7 @@
  * automatic backend WAV TTS fallback (/agent/tts) so Jarvis voice is always audible.
  */
 
-import { synthesizeJarvisVoice } from "../api/client";
+import { isBackendAvailable, synthesizeJarvisVoice } from "../api/client";
 
 export interface SpeechRecognitionHandlers {
   onResult: (transcript: string, isFinal: boolean) => void;
@@ -443,8 +443,8 @@ export class SpeechService {
 
     const seq = ++this.speakSeq;
 
-    // Prefer realistic backend ElevenLabs British male voice (falls back automatically to native browser voice)
-    if (!this.selectedVoiceURI && typeof window !== "undefined") {
+    // Prefer realistic backend ElevenLabs British male voice only when backend is online
+    if (isBackendAvailable() && !this.selectedVoiceURI && typeof window !== "undefined") {
       void this.playBackendTTS(spokenText, seq, onStart, onEnd, (err) => {
         if (seq !== this.speakSeq || !this.synth) return;
         console.warn("[SpeechService] Backend TTS unavailable, falling back to browser voice:", err);
@@ -454,15 +454,25 @@ export class SpeechService {
     }
 
     if (!this.synth) {
-      void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
-      return true;
+      if (isBackendAvailable()) {
+        void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
+        return true;
+      }
+      onEnd?.();
+      return false;
     }
 
     const voices = this.getAvailableVoices();
     const pickedVoice = this.pickVoice(voices);
 
-    // If no local browser voice is available at all, use backend Windows SAPI directly for crisp audio
-    if (voices.length > 0 && pickedVoice && !pickedVoice.localService && !this.selectedVoiceURI) {
+    // If no local browser voice is available at all and backend is online, use backend TTS
+    if (
+      isBackendAvailable() &&
+      voices.length > 0 &&
+      pickedVoice &&
+      !pickedVoice.localService &&
+      !this.selectedVoiceURI
+    ) {
       void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
       return true;
     }
@@ -490,7 +500,7 @@ export class SpeechService {
 
       let started = false;
 
-      // Watchdog: if Chromium speechSynthesis silently stalls, fall back to backend WAV audio
+      // Watchdog: if Chromium speechSynthesis silently stalls, fall back to backend WAV audio if online
       this.watchdogTimer = window.setTimeout(() => {
         if (!started && seq === this.speakSeq) {
           try {
@@ -499,7 +509,12 @@ export class SpeechService {
             // Ignore
           }
           this.currentUtterance = null;
-          void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
+          if (isBackendAvailable()) {
+            void this.playBackendTTS(spokenText, seq, onStart, onEnd, onError);
+          } else {
+            this.notifySpeaking(false);
+            onEnd?.();
+          }
         }
       }, 750);
 
@@ -541,7 +556,7 @@ export class SpeechService {
 
       utterance.onerror = (e) => {
         cleanup();
-        if (e.error !== "interrupted" && e.error !== "canceled" && seq === this.speakSeq) {
+        if (e.error !== "interrupted" && e.error !== "canceled" && seq === this.speakSeq && isBackendAvailable()) {
           void this.playBackendTTS(text, seq, onStart, onEnd, onError);
         } else {
           onEnd?.();
@@ -554,7 +569,11 @@ export class SpeechService {
         this.synth.speak(utterance);
       } catch {
         cleanup();
-        void this.playBackendTTS(text, seq, onStart, onEnd, onError);
+        if (isBackendAvailable()) {
+          void this.playBackendTTS(text, seq, onStart, onEnd, onError);
+        } else {
+          onEnd?.();
+        }
       }
     };
 

@@ -20,6 +20,11 @@ import {
   ModelCategory,
   resolveModelUrl,
 } from "./filterCatalog";
+import { createProceduralFaceAccessory } from "./procedural3D";
+
+const OPTIONAL_3D_HOSTED =
+  import.meta.env.DEV ||
+  (typeof __OPTIONAL_3D_MODELS_HOSTED__ !== "undefined" && __OPTIONAL_3D_MODELS_HOSTED__);
 
 const TEXTURE_SLOTS = [
   "map",
@@ -372,7 +377,78 @@ export class Glasses3DManager {
     this.modelLoading = true;
     this.modelLoaded = false;
 
-    const loadPromise = new Promise<void>((resolve, reject) => {
+    const loadPromise = new Promise<void>((resolve) => {
+      const finalizeScene = (rawScene: THREE.Group, skipCalibrationRotation: boolean) => {
+        // Apply calibration rotation BEFORE measuring bounds so pivot & scale axes match camera space
+        const rotGroup = new THREE.Group();
+        rotGroup.add(rawScene);
+        if (!skipCalibrationRotation && config.rotationOffset) {
+          const [rx, ry, rz] = config.rotationOffset;
+          rotGroup.rotation.set(
+            (rx * Math.PI) / 180,
+            (ry * Math.PI) / 180,
+            (rz * Math.PI) / 180
+          );
+        }
+        rotGroup.updateMatrixWorld(true);
+
+        const bbox = new THREE.Box3();
+        rotGroup.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh && child.visible) {
+            bbox.expandByObject(child);
+          }
+        });
+        if (bbox.isEmpty()) {
+          bbox.setFromObject(rotGroup);
+        }
+
+        const size = new THREE.Vector3();
+        bbox.getSize(size);
+        const center = new THREE.Vector3();
+        bbox.getCenter(center);
+
+        const primaryDim = size.x > 0.001 ? size.x : Math.max(size.y, size.z, 0.001);
+        const normScale = 1.0 / primaryDim;
+
+        const pivotGroup = new THREE.Group();
+        const normalizedGroup = new THREE.Group();
+
+        const pivot = config.pivotOffset || [0, 0, 0];
+        rotGroup.position.set(
+          -(center.x + pivot[0] * size.x),
+          -(center.y + pivot[1] * size.y),
+          -(center.z + pivot[2] * size.z)
+        );
+
+        normalizedGroup.add(rotGroup);
+        normalizedGroup.scale.set(normScale, normScale, normScale);
+        pivotGroup.add(normalizedGroup);
+
+        if (modelId === "glasses3d") {
+          this.inspectGlassesMeshes(pivotGroup);
+        }
+
+        this.touchModelCache(modelId, pivotGroup);
+
+        // Only attach to scene if this is still the latest requested model
+        if (this.modelRequestSeq === reqId) {
+          this.filterRoot.clear();
+          this.filterRoot.add(pivotGroup);
+          if (modelId === "glasses3d") {
+            this.applyCurrentStyle();
+          }
+          this.modelLoaded = true;
+          this.modelLoading = false;
+        }
+        resolve();
+      };
+
+      // In static/Vercel deployments without external 3D asset hosting, render procedural 3D immediately (zero 404s)
+      if (!OPTIONAL_3D_HOSTED) {
+        finalizeScene(createProceduralFaceAccessory(modelId === "glasses3d" ? "free_sunglasses" : modelId), true);
+        return;
+      }
+
       const loader = new GLTFLoader();
 
       if (modelId === "glasses3d" && !this.woodTexture) {
@@ -417,77 +493,14 @@ export class Glasses3DManager {
             }
           });
 
-          // Apply calibration rotation BEFORE measuring bounds so pivot & scale axes match camera space
-          const rotGroup = new THREE.Group();
-          rotGroup.add(rawScene);
-          if (config.rotationOffset) {
-            const [rx, ry, rz] = config.rotationOffset;
-            rotGroup.rotation.set(
-              (rx * Math.PI) / 180,
-              (ry * Math.PI) / 180,
-              (rz * Math.PI) / 180
-            );
-          }
-          rotGroup.updateMatrixWorld(true);
-
-          const bbox = new THREE.Box3();
-          rotGroup.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh && child.visible) {
-              bbox.expandByObject(child);
-            }
-          });
-          if (bbox.isEmpty()) {
-            bbox.setFromObject(rotGroup);
-          }
-
-          const size = new THREE.Vector3();
-          bbox.getSize(size);
-          const center = new THREE.Vector3();
-          bbox.getCenter(center);
-
-          const primaryDim = size.x > 0.001 ? size.x : Math.max(size.y, size.z, 0.001);
-          const normScale = 1.0 / primaryDim;
-
-          const pivotGroup = new THREE.Group();
-          const normalizedGroup = new THREE.Group();
-
-          const pivot = config.pivotOffset || [0, 0, 0];
-          rotGroup.position.set(
-            -(center.x + pivot[0] * size.x),
-            -(center.y + pivot[1] * size.y),
-            -(center.z + pivot[2] * size.z)
-          );
-
-          normalizedGroup.add(rotGroup);
-          normalizedGroup.scale.set(normScale, normScale, normScale);
-          pivotGroup.add(normalizedGroup);
-
-          if (modelId === "glasses3d") {
-            this.inspectGlassesMeshes(pivotGroup);
-          }
-
-          this.touchModelCache(modelId, pivotGroup);
-
-          // Only attach to scene if this is still the latest requested model
-          if (this.modelRequestSeq === reqId) {
-            this.filterRoot.clear();
-            this.filterRoot.add(pivotGroup);
-            if (modelId === "glasses3d") {
-              this.applyCurrentStyle();
-            }
-            this.modelLoaded = true;
-            this.modelLoading = false;
-          }
-          resolve();
+          finalizeScene(rawScene, false);
         },
         undefined,
-        (error) => {
-          console.error(`[Glasses3DManager] Failed to load model ${config.name}:`, error);
-          if (this.modelRequestSeq === reqId) {
-            this.modelLoading = false;
-            this.modelLoaded = false;
-          }
-          reject(error);
+        () => {
+          console.info(
+            `[Glasses3DManager] 3D GLB unavailable for ${config.name}; using built-in procedural 3D mesh.`
+          );
+          finalizeScene(createProceduralFaceAccessory(modelId === "glasses3d" ? "free_sunglasses" : modelId), true);
         }
       );
     }).finally(() => {

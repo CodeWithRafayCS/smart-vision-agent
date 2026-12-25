@@ -5,12 +5,21 @@ import {
   estimatePoseFrame,
   fetchBackendHealth,
   HealthResponse,
+  isBackendAvailable,
   MediaPipeFaceDetectResponse,
   segmentFrame,
+  setBackendAvailable,
   UltralyticsClassifyResponse,
   UltralyticsPoseResponse,
   UltralyticsSegmentResponse,
 } from "./api/client";
+import {
+  browserClassifyFrame,
+  browserDetectFaces,
+  browserEstimatePose,
+  browserSegmentFrame,
+  getBrowserStandaloneHealth,
+} from "./vision/browserVisionEngine";
 import { CameraView } from "./components/CameraView";
 import { MiraCore3D } from "./components/mira/MiraCore3D";
 import { MiraDial } from "./components/mira/MiraDial";
@@ -239,10 +248,12 @@ export function App() {
     setBackendError(null);
     try {
       const data = await fetchBackendHealth();
+      setBackendAvailable(true);
       setHealth(data);
-    } catch (err) {
-      setHealth(null);
-      setBackendError(err instanceof Error ? err.message : "Backend unreachable");
+    } catch {
+      setBackendAvailable(false);
+      setHealth(getBrowserStandaloneHealth());
+      setBackendError(null);
     } finally {
       setChecking(false);
     }
@@ -492,7 +503,9 @@ export function App() {
       }
       try {
         if (task === "segment") {
-          const res = await segmentFrame(b64, 0.3);
+          const res = isBackendAvailable()
+            ? await segmentFrame(b64, 0.3)
+            : await browserSegmentFrame(b64);
           if (!overlayOwnershipRef.current?.isOwner("yolo_segment", claimToken)) return "";
           setYoloSegResult(res);
           setYoloActiveResultTask("segment");
@@ -512,7 +525,9 @@ export function App() {
         }
 
         if (task === "pose") {
-          const res = await estimatePoseFrame(b64, 0.3);
+          const res = isBackendAvailable()
+            ? await estimatePoseFrame(b64, 0.3)
+            : await browserEstimatePose(b64);
           if (!overlayOwnershipRef.current?.isOwner("yolo_pose", claimToken)) return "";
           setYoloPoseResult(res);
           setYoloActiveResultTask("pose");
@@ -528,7 +543,9 @@ export function App() {
             : `Detected ${res.count} person${res.count === 1 ? "" : "s"} with ${vis} of 17 keypoints visible.`;
         }
 
-        const res = await classifyFrame(b64, 5);
+        const res = isBackendAvailable()
+          ? await classifyFrame(b64, 5)
+          : await browserClassifyFrame(b64, 5);
         setYoloClsResult(res);
         setYoloActiveResultTask("classify");
         const top = res.predictions[0];
@@ -693,7 +710,9 @@ export function App() {
     setMpDetectingFaces(true);
     setMpError(null);
     try {
-      const res = await detectFacesMediaPipe(b64, 0.45);
+      const res = isBackendAvailable()
+        ? await detectFacesMediaPipe(b64, 0.45)
+        : await browserDetectFaces(b64, 0.45);
       if (!overlayOwnershipRef.current?.isOwner("mediapipe_faces", faceToken)) return "";
       setMpFaceResult(res);
       const target = syncYoloOverlaySize();

@@ -9,6 +9,11 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { computeAdaptiveAlpha } from "./arGeometry";
 import { AVAILABLE_3D_MODELS, resolveModelUrl } from "./filterCatalog";
 import { disposeObject3DResources } from "./glasses3DManager";
+import { createProceduralBodyAccessory } from "./procedural3D";
+
+const OPTIONAL_3D_HOSTED =
+  import.meta.env.DEV ||
+  (typeof __OPTIONAL_3D_MODELS_HOSTED__ !== "undefined" && __OPTIONAL_3D_MODELS_HOSTED__);
 
 export interface PoseLandmark {
   x: number;
@@ -201,84 +206,87 @@ export class Body3DManager {
     const url = resolveModelUrl(config.url);
     const loader = new GLTFLoader();
 
-    return new Promise<void>((resolve, reject) => {
+    return new Promise<void>((resolve) => {
+      const finalizeScene = (rawScene: THREE.Group, skipCalibrationRotation: boolean) => {
+        const rotGroup = new THREE.Group();
+        rotGroup.add(rawScene);
+        if (!skipCalibrationRotation && config.rotationOffset) {
+          const [rx, ry, rz] = config.rotationOffset;
+          rotGroup.rotation.set(
+            (rx * Math.PI) / 180,
+            (ry * Math.PI) / 180,
+            (rz * Math.PI) / 180
+          );
+        }
+        rotGroup.updateMatrixWorld(true);
+
+        const bbox = new THREE.Box3();
+        rotGroup.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh && child.visible) {
+            bbox.expandByObject(child);
+          }
+        });
+        if (bbox.isEmpty()) bbox.setFromObject(rotGroup);
+        const size = new THREE.Vector3();
+        bbox.getSize(size);
+        const center = new THREE.Vector3();
+        bbox.getCenter(center);
+
+        const primaryDim = size.x > 0.001 ? size.x : Math.max(size.y, size.z, 0.001);
+        const normScale = 1.0 / primaryDim;
+
+        const pivotGroup = new THREE.Group();
+        const normalizedGroup = new THREE.Group();
+
+        const pivot = config.pivotOffset || [0, 0, 0];
+        rotGroup.position.set(
+          -(center.x + pivot[0] * size.x),
+          -(center.y + pivot[1] * size.y),
+          -(center.z + pivot[2] * size.z)
+        );
+        normalizedGroup.add(rotGroup);
+        normalizedGroup.scale.set(normScale, normScale, normScale);
+
+        rawScene.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            if (mesh.material) {
+              const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              materials.forEach((mat) => {
+                mat.side = THREE.DoubleSide;
+              });
+            }
+          }
+        });
+
+        pivotGroup.add(normalizedGroup);
+        if (seq !== this.loadSeq || this.activeAccessory !== type) {
+          disposeObject3DResources(pivotGroup);
+          resolve();
+          return;
+        }
+        this.modelCache.set(type, pivotGroup);
+
+        this.bodyRoot.clear();
+        this.bodyRoot.add(pivotGroup);
+        this.modelLoaded = true;
+        resolve();
+      };
+
+      if (!OPTIONAL_3D_HOSTED) {
+        finalizeScene(createProceduralBodyAccessory(type), true);
+        return;
+      }
+
       loader.load(
         url,
-        (gltf) => {
-          const rawScene = gltf.scene;
-          const rotGroup = new THREE.Group();
-          rotGroup.add(rawScene);
-          if (config.rotationOffset) {
-            const [rx, ry, rz] = config.rotationOffset;
-            rotGroup.rotation.set(
-              (rx * Math.PI) / 180,
-              (ry * Math.PI) / 180,
-              (rz * Math.PI) / 180
-            );
-          }
-          rotGroup.updateMatrixWorld(true);
-
-          const bbox = new THREE.Box3();
-          rotGroup.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh && child.visible) {
-              bbox.expandByObject(child);
-            }
-          });
-          if (bbox.isEmpty()) bbox.setFromObject(rotGroup);
-          const size = new THREE.Vector3();
-          bbox.getSize(size);
-          const center = new THREE.Vector3();
-          bbox.getCenter(center);
-
-          const primaryDim = size.x > 0.001 ? size.x : Math.max(size.y, size.z, 0.001);
-          const normScale = 1.0 / primaryDim;
-
-          const pivotGroup = new THREE.Group();
-          const normalizedGroup = new THREE.Group();
-
-          const pivot = config.pivotOffset || [0, 0, 0];
-          rotGroup.position.set(
-            -(center.x + pivot[0] * size.x),
-            -(center.y + pivot[1] * size.y),
-            -(center.z + pivot[2] * size.z)
-          );
-          normalizedGroup.add(rotGroup);
-          normalizedGroup.scale.set(normScale, normScale, normScale);
-
-          rawScene.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh) {
-              const mesh = child as THREE.Mesh;
-              if (mesh.material) {
-                const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-                materials.forEach((mat) => {
-                  mat.side = THREE.DoubleSide;
-                });
-              }
-            }
-          });
-
-          pivotGroup.add(normalizedGroup);
-          if (seq !== this.loadSeq || this.activeAccessory !== type) {
-            disposeObject3DResources(pivotGroup);
-            resolve();
-            return;
-          }
-          this.modelCache.set(type, pivotGroup);
-
-          this.bodyRoot.clear();
-          this.bodyRoot.add(pivotGroup);
-          this.modelLoaded = true;
-          resolve();
-        },
+        (gltf) => finalizeScene(gltf.scene, false),
         undefined,
-        (err) => {
-          if (seq !== this.loadSeq || this.activeAccessory !== type) {
-            resolve();
-            return;
-          }
-          console.error(`[Body3DManager] Failed to load body accessory ${type}:`, err);
-          this.modelLoaded = false;
-          reject(err);
+        () => {
+          console.info(
+            `[Body3DManager] 3D GLB unavailable for ${type}; using built-in procedural 3D accessory.`
+          );
+          finalizeScene(createProceduralBodyAccessory(type), true);
         }
       );
     });
